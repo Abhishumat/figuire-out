@@ -1,1 +1,99 @@
-# figuire-out
+# Figuire-Out : An AI agent
+
+> **"A simulator cannot validate physics that you failed to put into the simulator."**
+
+Most "AI Scientists" suffer from a fatal flaw: they confuse mathematical tautologies with physical reality. If you ask an LLM to prove a theoretical propulsion system works, it will blindly construct a mathematical universe where the answer is "yes," completely ignoring real-world constraints.
+
+**Project Episteme** is an AI agent built on **Popperian falsification**. Instead of trying to *prove* a hypothesis, this agent acts as a computational skeptic. It generates models, actively attempts to find parameter regimes where the model breaks, and explicitly reports the boundary between what is mathematically true and what remains empirically unverified.
+
+---
+
+## 🧠 The Core Philosophy: Three Layers of Truth
+
+The agent is strictly programmed to compartmentalize its findings into three categories. It will never silently promote one into another:
+
+1. 📖 **Literature Truth**: What has been claimed or observed by others (papers, known constants).
+2. 💻 **Computational Truth**: What can be logically derived from a stated mathematical model (simulations, parameter sweeps).
+3. 🌍 **Empirical Truth**: What actually happens in the physical world (hardware tests, real-world constraints).
+
+---
+
+## ✨ Key Capabilities
+
+*   **Hypothesis Formulation**: Translates natural language scientific questions into mathematical constraints.
+*   **Autonomous Simulation (Python/SciPy)**: Dynamically generates deterministic Python code to solve differential equations (`scipy.integrate`), perform matrix operations (`numpy`), and run simulations.
+*   **Adversarial Falsification Loops**: Once a model succeeds, the agent actively runs parameter sweeps (e.g., Monte Carlo simulations) to find out exactly where and how the system fails or reaches physically impossible states.
+*   **The "Reality Boundary" Report**: Outputs a highly structured final analysis detailing what the mathematical model proved, what critical assumptions were made (e.g., "assuming uniform heat distribution"), and what real-world tests are required to bridge the Sim2Real gap.
+
+---
+
+## 🚧 Project Scope & Engineering Constraints
+
+> **Note for Contributors / Team Members:** The innovation of this project is the **AI's epistemic reasoning architecture**, not the complexity of the underlying physics. 
+
+To ensure we build a functional, reliable agent within our API constraints, we are strictly enforcing the following scope:
+
+*   **Physics Complexity**: We are **NOT** building Navier-Stokes fluid dynamics, 3D aerodynamics, or plasma simulators. We are starting with Level-1 foundational physics:
+    *   Kinematics with air resistance
+    *   1D/2D Heat Transfer (Fourier's Law)
+    *   Basic RLC electrical circuits
+*   **Execution Environment**: All simulations will rely strictly on standard scientific libraries (`numpy`, `scipy`, `matplotlib`). We are not integrating external enterprise CAD/Physics engines (e.g., ANSYS).
+*   **API Limits**: We utilize a hybrid LLM pipeline. High-context planning uses Gemini (Free Tier), while lightweight, rapid validations can run on Groq or local Ollama instances to conserve credits.
+
+---
+
+## 🏗️ System Architecture
+
+The pipeline consists of modular, isolated components. 
+
+```text
+User Hypothesis 
+      │
+      ▼
+[ LLM Planner ] ──────▶ Parses assumptions & limits
+      │
+      ▼
+[ Python Sandbox ] ───▶ Generates & executes Scipy/Numpy simulation
+      │
+      ▼
+[ Falsification ] ────▶ Injects edge-case parameters to break the model
+      │
+      ▼
+[ Output Parser ] ────▶ Generates the Reality Boundary Report
+```
+
+---
+
+## 🗺️ Roadmap & Milestones (3-Month Plan)
+
+### Phase 1: The Linear Pipeline (Current)
+- [ ] Connect LLM API to a secure Python execution sandbox.
+- [ ] Feed the system a basic 1D physics problem and known constants.
+- [ ] Successfully generate Python code, execute it, and return the numerical answer to the LLM.
+
+### Phase 2: The Skeptic Loop
+- [ ] Implement the "Falsifier Directive": AI automatically generates parameter sweeps to find system breaking points.
+- [ ] Add basic Uncertainty Quantification (UQ).
+
+### Phase 3: The Epistemic Interface
+- [ ] Build a sleek terminal interface using `Rich` or a web app using `Streamlit`.
+- [ ] Finalize the parsing logic for the "Reality Boundary Report" separating Math vs. Reality.
+
+---
+
+## 🛠️ Tech Stack
+*   **AI / Orchestration**: Google Gemini 1.5 API, Groq, LangChain/LlamaIndex (optional for routing).
+*   **Backend / Engine**: Python 3.10+, `numpy`, `scipy`, `sympy`.
+*   **Frontend**: `Streamlit` or Python `Rich` (CLI).
+
+---
+
+## 👥 Team Roles
+
+To maximize efficiency, our team of three operates under strict modularity:
+1.  **Systems Architect**: Handles LLM prompting loops, epistemic logic, and final report generation.
+2.  **Tools Engineer**: Builds the Python sandbox (safely executing `exec`/`subprocess` code generated by the LLM) and manages API integrations.
+3.  **Data & QA Engineer**: Curates the foundational physics test cases, mathematically verifies the AI's Python outputs manually, and constructs the JSON hypothesis files used for testing.
+
+---
+*“Don't prove your hypothesis. Try to kill it.”*
