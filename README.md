@@ -44,7 +44,37 @@ git checkout main            # end-of-week sync
 ```
 
 ---
+## 3. System Requirements
 
+| Component            | Version / Notes            |
+|----------------------|----------------------------|
+| OS                   | Windows 10/11 (x64)        |
+| Python               | 3.11 or newer              |
+| MySQL                | Community Server 8.0+      |
+| VC++ Redistributable | Latest `vc_redist.x64.exe` |
+
+---
+
+## 4. Installation & Initial Setup
+
+### 4.1 Install prerequisites
+
+1. **Python 3.11+**  
+   [Download](https://www.python.org/downloads/windows/) and confirm with `python --version`.
+
+2. **Git (optional)**  
+   [Download](https://git-scm.com/download/win); verify via `git --version`.
+
+### 4.2 Python dependencies
+
+```powershell
+pip install google-genai tenacity
+```
+### 4.3 Configure Your API Key
+The cleanest and safest way to handle your key is by saving it as an environment variable.
+* Mac/Linux (Terminal): ```export GEMINI_API_KEY="your_api_key_here"```
+* Windows (CMD): ```set GEMINI_API_KEY="your_api_key_here"```
+* Windows (PowerShell): ```$env:GEMINI_API_KEY="your_api_key_here"```
 ---
 
 ## 🧠 The Core Philosophy: Three Layers of Truth
