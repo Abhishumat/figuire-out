@@ -44,7 +44,7 @@ git checkout main            # end-of-week sync
 ```
 
 ---
-## 2. System Requirements
+## 3. System Requirements
 
 | Component            | Version / Notes            |
 |----------------------|----------------------------|
@@ -55,9 +55,9 @@ git checkout main            # end-of-week sync
 
 ---
 
-## 3. Installation & Initial Setup
+## 4. Installation & Initial Setup
 
-### 3.1 Install prerequisites
+### 4.1 Install prerequisites
 
 1. **Python 3.11+**  
    [Download](https://www.python.org/downloads/windows/) and confirm with `python --version`.
@@ -65,12 +65,16 @@ git checkout main            # end-of-week sync
 2. **Git (optional)**  
    [Download](https://git-scm.com/download/win); verify via `git --version`.
 
-### 3.2 Python dependencies
+### 4.2 Python dependencies
 
 ```powershell
 pip install google-genai tenacity
 ```
-
+### 4.3 Configure Your API Key
+The cleanest and safest way to handle your key is by saving it as an environment variable.
+* Mac/Linux: Run ```export GEMINI_API_KEY="your_api_key_here" in your terminal.```
+* Windows (CMD): ```Run set GEMINI_API_KEY="your_api_key_here".```
+* Windows (PowerShell): ```Run $env:GEMINI_API_KEY="your_api_key_here".```
 ---
 
 ## 🧠 The Core Philosophy: Three Layers of Truth
