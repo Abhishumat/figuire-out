@@ -6,6 +6,45 @@ Most "AI Scientists" suffer from a fatal flaw: they confuse mathematical tautolo
 
 **Project Episteme** is an AI agent built on **Popperian falsification**. Instead of trying to *prove* a hypothesis, this agent acts as a computational skeptic. It generates models, actively attempts to find parameter regimes where the model breaks, and explicitly reports the boundary between what is mathematically true and what remains empirically unverified.
 
+## 2. Repository Guidelines
+
+### 2.1 Git setup (Windows, SSH)
+
+1. Install Git and OpenSSH (Server & Client).  
+   [Setup guide](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse?tabs=gui&pivots=windows-server-2022#install-openssh-for-windows-server)
+
+2. Generate SSH keys.  
+   [GitHub instructions](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent#generating-a-new-ssh-key)
+
+3. Load your private key (replace `YOU` and key name):
+
+   ```powershell
+   ssh-add C:/Users/YOU/.ssh/id_ed25519
+   ```
+
+4. Add the public key to GitHub: **Settings → SSH and GPG keys → New SSH key**.
+
+5. Clone the repo:
+
+   ```bash
+   git clone <ssh_url>
+   ```
+
+### 2.2 Daily Git workflow
+
+```bash
+git pull                     # sync main
+git checkout <branch>        # switch to your work branch
+git reset --hard origin/main # optional: align branch with main
+# develop features...
+git add .
+git commit -m "Meaningful summary"
+git push origin HEAD
+git checkout main            # end-of-week sync
+```
+
+---
+
 ---
 
 ## 🧠 The Core Philosophy: Three Layers of Truth
