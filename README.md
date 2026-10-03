@@ -72,9 +72,9 @@ pip install google-genai tenacity
 ```
 ### 4.3 Configure Your API Key
 The cleanest and safest way to handle your key is by saving it as an environment variable.
-* Mac/Linux: Run ```export GEMINI_API_KEY="your_api_key_here" in your terminal.```
-* Windows (CMD): ```Run set GEMINI_API_KEY="your_api_key_here".```
-* Windows (PowerShell): ```Run $env:GEMINI_API_KEY="your_api_key_here".```
+* Mac/Linux (Terminal): ```export GEMINI_API_KEY="your_api_key_here"```
+* Windows (CMD): ```set GEMINI_API_KEY="your_api_key_here"```
+* Windows (PowerShell): ```$env:GEMINI_API_KEY="your_api_key_here"```
 ---
 
 ## 🧠 The Core Philosophy: Three Layers of Truth
