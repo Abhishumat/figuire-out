@@ -44,6 +44,32 @@ git checkout main            # end-of-week sync
 ```
 
 ---
+## 2. System Requirements
+
+| Component            | Version / Notes            |
+|----------------------|----------------------------|
+| OS                   | Windows 10/11 (x64)        |
+| Python               | 3.11 or newer              |
+| MySQL                | Community Server 8.0+      |
+| VC++ Redistributable | Latest `vc_redist.x64.exe` |
+
+---
+
+## 3. Installation & Initial Setup
+
+### 3.1 Install prerequisites
+
+1. **Python 3.11+**  
+   [Download](https://www.python.org/downloads/windows/) and confirm with `python --version`.
+
+2. **Git (optional)**  
+   [Download](https://git-scm.com/download/win); verify via `git --version`.
+
+### 3.2 Python dependencies
+
+```powershell
+pip install google-genai tenacity
+```
 
 ---
 
