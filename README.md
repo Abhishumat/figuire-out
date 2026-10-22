@@ -68,9 +68,12 @@ git checkout main            # end-of-week sync
 ### 4.2 Python dependencies
 
 ```powershell
-pip install google-genai tenacity
+pip install google-genai tenacity numpy sympy scipy
 ```
-### 4.3 Configure Your API Key
+### 4.3 Configure Your Gemini API Key
+
+Refer [here](https://ai.google.dev/gemini-api/docs/api-key) for creating your own API key.
+
 The cleanest and safest way to handle your key is by saving it as an environment variable.
 * Mac/Linux (Terminal): ```export GEMINI_API_KEY="your_api_key_here"```
 * Windows (CMD): ```set GEMINI_API_KEY="your_api_key_here"```
@@ -145,7 +148,7 @@ User Hypothesis
 - [ ] Add basic Uncertainty Quantification (UQ).
 
 ### Phase 3: The Epistemic Interface
-- [ ] Build a sleek terminal interface using `Rich` or a web app using `Streamlit`.
+- [ ] Build a sleek web app using `Streamlit`.
 - [ ] Finalize the parsing logic for the "Reality Boundary Report" separating Math vs. Reality.
 
 ---
@@ -153,7 +156,7 @@ User Hypothesis
 ## 🛠️ Tech Stack
 *   **AI / Orchestration**: Google Gemini 1.5 API, Groq, LangChain/LlamaIndex (optional for routing).
 *   **Backend / Engine**: Python 3.10+, `numpy`, `scipy`, `sympy`.
-*   **Frontend**: `Streamlit` or Python `Rich` (CLI).
+*   **Frontend**: `Streamlit`.
 
 ---
 
