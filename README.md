@@ -46,12 +46,10 @@ git checkout main            # end-of-week sync
 ---
 ## 3. System Requirements
 
-| Component            | Version / Notes            |
-|----------------------|----------------------------|
-| OS                   | Windows 10/11 (x64)        |
-| Python               | 3.11 or newer              |
-| MySQL                | Community Server 8.0+      |
-| VC++ Redistributable | Latest `vc_redist.x64.exe` |
+| Component            | Version / Notes                            |
+|----------------------|--------------------------------------------|
+| OS                   | Windows 10/11 / Ubuntu 24.0.1 (x64)        |
+| Python               | 3.11 or newer                              |
 
 ---
 
@@ -70,11 +68,15 @@ git checkout main            # end-of-week sync
 ```powershell
 pip install google-genai tenacity numpy sympy scipy
 ```
+
+> **Note** It is ideal to create a virtual environment when installing dependencies
+
 ### 4.3 Configure Your Gemini API Key
 
 Refer [here](https://ai.google.dev/gemini-api/docs/api-key) for creating your own API key.
 
 The cleanest and safest way to handle your key is by saving it as an environment variable.
+
 * Mac/Linux (Terminal): ```export GEMINI_API_KEY="your_api_key_here"```
 * Windows (CMD): ```set GEMINI_API_KEY="your_api_key_here"```
 * Windows (PowerShell): ```[System.Environment]::SetEnvironmentVariable('GEMINI_API_KEY', 'YOUR_API_KEY', 'User')```
@@ -139,7 +141,7 @@ User Hypothesis
 ## 🗺️ Roadmap & Milestones (3-Month Plan)
 
 ### Phase 1: The Linear Pipeline (Current)
-- [ ] Connect LLM API to a secure Python execution sandbox.
+- [✅] Connect LLM API to a secure Python execution sandbox.
 - [ ] Feed the system a basic 1D physics problem and known constants.
 - [ ] Successfully generate Python code, execute it, and return the numerical answer to the LLM.
 
