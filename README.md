@@ -4,7 +4,7 @@
 
 Most "AI Scientists" suffer from a fatal flaw: they confuse mathematical tautologies with physical reality. If you ask an LLM to prove a theoretical propulsion system works, it will blindly construct a mathematical universe where the answer is "yes," completely ignoring real-world constraints.
 
-**Project Episteme** is an AI agent built on **Popperian falsification**. Instead of trying to *prove* a hypothesis, this agent acts as a computational skeptic. It generates models, actively attempts to find parameter regimes where the model breaks, and explicitly reports the boundary between what is mathematically true and what remains empirically unverified.
+**Figuire-out** is an AI agent built on **Popperian falsification**. Instead of trying to *prove* a hypothesis, this agent acts as a computational skeptic. It generates models, actively attempts to find parameter regimes where the model breaks, and explicitly reports the boundary between what is mathematically true and what remains empirically unverified.
 
 ## 2. Repository Guidelines
 
@@ -66,7 +66,7 @@ git checkout main            # end-of-week sync
 ### 4.2 Python dependencies
 
 ```powershell
-pip install google-genai tenacity numpy sympy scipy
+pip install google-genai tenacity numpy sympy scipy streamlit
 ```
 
 > **Note** It is ideal to create a virtual environment when installing dependencies
@@ -82,7 +82,15 @@ The cleanest and safest way to handle your key is by saving it as an environment
 * Windows (PowerShell): ```[System.Environment]::SetEnvironmentVariable('GEMINI_API_KEY', 'YOUR_API_KEY', 'User')```
 ---
 
-## 🧠 The Core Philosophy: Three Layers of Truth
+### 4.4 Running the Web Ui Locally
+Clone the repo and run
+```bash
+streamlit run Ui\Webui_test.py 
+```
+And access it using 
+ http://localhost:8501 
+
+## 5. The Core Philosophy: Three Layers of Truth
 
 The agent is strictly programmed to compartmentalize its findings into three categories. It will never silently promote one into another:
 
@@ -142,7 +150,7 @@ User Hypothesis
 
 ### Phase 1: The Linear Pipeline (Current)
 - [✅] Connect LLM API to a secure Python execution sandbox.
-- [ ] Feed the system a basic 1D physics problem and known constants.
+- [] Feed the system a basic 1D physics problem and known constants.
 - [ ] Successfully generate Python code, execute it, and return the numerical answer to the LLM.
 
 ### Phase 2: The Skeptic Loop

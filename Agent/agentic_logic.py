@@ -5,6 +5,8 @@ import subprocess
 from pydantic import BaseModel, Field
 from typing import List, Optional
 from datetime import datetime
+from google.genai.errors import APIError  # Official SDK exception
+from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
 
 class Parameter(BaseModel):
     name: str
@@ -40,6 +42,12 @@ class Research_agent:
         self.client = genai.Client()
         self.model_name = model_name
     
+    @retry(
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        stop=stop_after_attempt(4),
+        retry=retry_if_exception_type(APIError)
+    )
+    
     def reason(self, user_prompt:str) -> str:
         reasoner_system_prompt = (
         "You are an expert physicist and mathematician. The user will provide a problem. "
@@ -62,6 +70,12 @@ class Research_agent:
             }
         )
         return response.text
+    
+    @retry(
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        stop=stop_after_attempt(4),
+        retry=retry_if_exception_type(APIError)
+    )
 
     def coder(self, blueprint:str) -> str:
         coder_system_prompt = (
