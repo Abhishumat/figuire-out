@@ -1,5 +1,4 @@
 import os
-
 from google import genai
 import subprocess
 from pydantic import BaseModel, Field
@@ -7,6 +6,9 @@ from typing import List, Optional
 from datetime import datetime
 from google.genai.errors import APIError  # Official SDK exception
 from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
+import json
+from logging.handlers import RotatingFileHandler
+import logging
 
 class Parameter(BaseModel):
     name: str
@@ -38,7 +40,7 @@ class BlueprintSchema(BaseModel):
     constraints_and_edge_cases: List[str]
 
 class Research_agent:
-    def __init__(self,model_name="gemini-3.8-flash"):
+    def __init__(self,model_name):
         self.client = genai.Client()
         self.model_name = model_name
     
@@ -47,8 +49,8 @@ class Research_agent:
         stop=stop_after_attempt(4),
         retry=retry_if_exception_type(APIError)
     )
-    
-    def reason(self, user_prompt:str) -> str:
+
+    def reason(self, user_prompt:str) -> BlueprintSchema:
         reasoner_system_prompt = (
         "You are an expert physicist and mathematician. The user will provide a problem. "
         "Your task is to create a 'Mathematical Blueprint'.\n"
@@ -69,7 +71,7 @@ class Research_agent:
                 "response_schema": BlueprintSchema,
             }
         )
-        return response.text
+        return BlueprintSchema.model_validate_json(response.text)
     
     @retry(
         wait=wait_exponential(multiplier=1, min=2, max=10),
@@ -77,7 +79,7 @@ class Research_agent:
         retry=retry_if_exception_type(APIError)
     )
 
-    def coder(self, blueprint:str) -> str:
+    def coder(self, blueprint: BlueprintSchema) -> str:
         coder_system_prompt = (
         "You are a strict Python code generator."
         "Translate the Mathematical Blueprint into a Python class named `Solver`. "
@@ -145,35 +147,96 @@ class Orchestrator:
     def __init__(self, model_name="gemini-3.8-flash"):
         self.agent = Research_agent(model_name)
         self.sandbox = Sandbox()
-        self.timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-
-    def solve(self, prompt: str):
-        print("1. Reasoning...")
-        blueprint = self.agent.reason(prompt)
-        
-        print("2. Generating Code Class...")
-        code = self.agent.coder(blueprint)
-        
-        print("3. Executing in Sandbox...")
-        result = self.sandbox.execute(code, str(blueprint))
 
         os.makedirs("Logs", exist_ok=True)
-        with open(f"Logs\\result_log_{self.timestamp}.txt", "w") as log_file:
-            log_file.write(f"Timestamp: {self.timestamp}\n")
-            log_file.write(f"Prompt: {prompt}\n")
-            log_file.write(f"Blueprint: {blueprint}\n")
-            log_file.write(f"Code:\n{code}\n")
-            log_file.write(f"Execution Result: {result}\n")
+        self.logger = logging.getLogger("FiguireLogger")
+        
+        if not self.logger.handlers:
+            self.logger.setLevel(logging.DEBUG)
+            
+            # File Handler 
+            file_handler = RotatingFileHandler("Logs/app.log", maxBytes=5*1024*1024, backupCount=5)
+            file_handler.setLevel(logging.DEBUG)
 
+            # Console Handler
+            console_handler = logging.StreamHandler()
+            console_handler.setLevel(logging.INFO)
+
+            formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+            # Same formatter to both handlers
+            file_handler.setFormatter(formatter)
+            console_handler.setFormatter(formatter)
+            
+            # 4. Add both handlers to the logger
+            self.logger.addHandler(file_handler)
+            self.logger.addHandler(console_handler)
+
+    def solve(self, prompt: str):
+        code = None
+        result = None
+        run_timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         
-        if result["success"]:
-            print("\nExecution Successful! Output:")
-            print(result["output"])
-        else:
-            print("\nExecution Failed. Error:")
-            print(result["output"])
+        run_artifact = {
+            "timestamp": run_timestamp,
+            "prompt": prompt,
+            "blueprint": None,
+            "code": None,
+            "execution_success": False,
+            "output": None,
+            "stage_failed_at": None
+        }
         
-        return result
+        try:
+            self.logger.info("1. Reasoning...")
+            run_artifact["stage_failed_at"] = "Reasoning"
+            blueprint = self.agent.reason(prompt)
+            run_artifact["blueprint"] = blueprint.model_dump()
+
+
+            if not blueprint.is_valid_physics_problem:
+                run_artifact["output"] = "Agent determined this is not a valid physics problem."
+                run_artifact["stage_failed_at"] = "Invalid Problem"
+                return run_artifact
+            
+            self.logger.info("2. Generating Code Class...")
+            run_artifact["stage_failed_at"] = "Code Generation"
+            code = self.agent.coder(blueprint)
+            run_artifact["code"] = code
+            
+            self.logger.info("3. Executing in Sandbox...")
+            run_artifact["stage_failed_at"] = "Sandbox Execution"
+            result = self.sandbox.execute(code, str(blueprint))
+            run_artifact["execution_success"] = result["success"]
+            run_artifact["output"] = result["output"]
+
+            if result["success"]:
+                run_artifact["stage_failed_at"] = None
+                self.logger.info("Execution Successful!")
+                self.logger.info(f"Output: {result['output']}")
+            else:
+                self.logger.warning("Execution completed, but script threw an error.")
+        
+        except Exception as e:
+            run_artifact["execution_success"] = False
+            run_artifact["output"] = f"System Error: {str(e)}"
+            
+            self.logger.exception(f"An unexpected error occurred during execution: {e}")
+            self.logger.error("Execution Failed.")
+            if result and "output" in result:
+                self.logger.error(f"Error Output: {result['output']}")
+
+        finally:
+            if code:
+                self.logger.debug(f"Generated Code:\n{code}")
+            if result:
+                self.logger.debug(f"Raw Execution Result: {result}")
+            
+            os.makedirs("History", exist_ok=True)
+            log_file = os.path.join("History", f"result_history_{run_timestamp}.json")
+            with open(log_file, "w") as f:
+                json.dump(run_artifact, f, indent=4)
+               
+        return run_artifact
 
 if __name__ == "__main__":
     orchestrator = Orchestrator(model_name= "gemini-3.8-flash")

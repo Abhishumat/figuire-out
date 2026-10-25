@@ -1,0 +1,63 @@
+{
+    "timestamp": "2026-10-25_23-21-59",
+    "prompt": "At what wind speed does a 30-degree launch angle stop being optimal?",
+    "blueprint": {
+        "is_valid_physics_problem": true,
+        "goal": "Determine the critical horizontal wind speed at which a launch angle of 30 degrees ceases to be the optimal angle for maximizing horizontal projectile range.",
+        "methodology": "Formulate equations of motion for a projectile subject to gravity and aerodynamic drag relative to a moving air mass (wind speed w). Parameterize the horizontal range R as a function of launch angle theta and wind speed w. Set the optimality condition dR/d(theta) = 0 at theta = 30 degrees and solve for the wind velocity w, or analyze the shift in the global argmax of R(theta; w).",
+        "core_formulas": [
+            "m * d^2x/dt^2 = -F_drag_x(v_rel)",
+            "m * d^2y/dt^2 = -m * g - F_drag_y(v_rel)",
+            "v_rel = (dx/dt - w_x) * i_hat + (dy/dt) * j_hat",
+            "F_drag = 0.5 * rho * C_d * A * |v_rel| * v_rel (quadratic drag) or b * v_rel (linear drag)",
+            "R(theta, w) = x(t_impact) where y(t_impact) = 0 and t_impact > 0",
+            "Optimality condition: [d/d(theta) R(theta, w)]_{theta = 30 deg} = 0, with d^2/d(theta)^2 R(theta, w) < 0"
+        ],
+        "input_parameters": [
+            {
+                "name": "theta",
+                "type": "float",
+                "unit": "rad",
+                "description": "Specified launch angle (pi/6 rad or 30 degrees)"
+            },
+            {
+                "name": "v_0",
+                "type": "float",
+                "unit": "m/s",
+                "description": "Initial launch speed of the projectile"
+            }
+        ],
+        "constants": [
+            {
+                "name": "g",
+                "value": 9.80665,
+                "unit": "m/s^2",
+                "description": "Standard acceleration due to Earth's gravity"
+            }
+        ],
+        "hidden_parameters": [
+            "Initial launch velocity (v_0)",
+            "Drag model specification (linear/Stokes vs. quadratic/Newtonian drag, or idealized constant wind acceleration)",
+            "Projectile physical characteristics (mass m, cross-sectional area A, drag coefficient C_d)",
+            "Fluid medium density (air density rho)",
+            "Wind direction (headwind vs. tailwind)",
+            "Elevation/launch height relative to landing surface"
+        ],
+        "required_libraries": [
+            "numpy",
+            "scipy.integrate",
+            "scipy.optimize",
+            "sympy"
+        ],
+        "constraints_and_edge_cases": [
+            "In vacuum (zero drag, zero wind on a flat plane), optimal angle is strictly 45 degrees; 30 degrees is never optimal unless launch height > 0, inclined terrain exists, or asymmetric wind/drag forces act on the projectile.",
+            "If modeled with constant wind force, the projectile must not reverse direction before hitting the ground.",
+            "Bifurcation or multiple local maxima in range R(theta) can occur for strong headwind/tailwind regimes.",
+            "Ground impact condition requires y(t) = 0 with dy/dt < 0."
+        ]
+    },
+    "code": "from typing import Union, Optional\n\nclass Solver:\n    def __init__(\n        self,\n        theta: float = np.pi / 6,\n        v_0: float = 20.0,\n        g: float = 9.80665,\n        gamma: float = 0.1,\n    ) -> None:\n        self.theta = float(theta)\n        self.v_0 = float(v_0)\n        self.g = float(g)\n        self.gamma = float(gamma)\n        self._validate_inputs()\n\n    def _validate_inputs(self) -> None:\n        if not (0.0 < self.theta < np.pi / 2.0):\n            raise ValueError(\"Launch angle theta must be strictly between 0 and pi/2 radians.\")\n        if self.v_0 <= 0.0:\n            raise ValueError(\"Initial launch speed v_0 must be strictly positive.\")\n        if self.g <= 0.0:\n            raise ValueError(\"Gravitational acceleration g must be strictly positive.\")\n        if self.gamma <= 0.0:\n            raise ValueError(\"Damping coefficient gamma (b/m) must be strictly positive for finite wind speed.\")\n\n    def _get_symbolic_flight_time(\n        self,\n        theta_sym: sp.Symbol,\n        v0_sym: sp.Symbol,\n        g_sym: sp.Symbol,\n        gamma_sym: sp.Symbol,\n    ) -> sp.Expr:\n        xi = 1 + (gamma_sym * v0_sym * sp.sin(theta_sym)) / g_sym\n        arg = -xi * sp.exp(-xi)\n        w_lambert = sp.LambertW(arg, 0)\n        t_flight = (w_lambert + xi) / gamma_sym\n        return t_flight\n\n    def _get_symbolic_critical_wind(self) -> sp.Expr:\n        theta_s, v0_s, g_s, gamma_s = sp.symbols(\"theta v_0 g gamma\", positive=True)\n        t_s = self._get_symbolic_flight_time(theta_s, v0_s, g_s, gamma_s)\n\n        exp_term = sp.exp(-gamma_s * t_s)\n        numerator = sp.tan(theta_s) * (g_s * t_s - v0_s * sp.sin(theta_s)) - v0_s * sp.cos(theta_s) * exp_term\n        denominator = 1 - exp_term\n\n        w_sym = numerator / denominator\n        return w_sym\n\n    def solve(self) -> sp.Expr:\n        theta_s, v0_s, g_s, gamma_s = sp.symbols(\"theta v_0 g gamma\", positive=True)\n        w_expr = self._get_symbolic_critical_wind()\n\n        critical_w = w_expr.subs({\n            theta_s: self.theta,\n            v0_s: self.v_0,\n            g_s: self.g,\n            gamma_s: self.gamma,\n        }).evalf()\n\n        return critical_w\n\nif __name__ == \"__main__\":\n    solver = Solver(theta=np.pi / 6, v_0=20.0, g=9.80665, gamma=0.1)\n    result = solver.solve()\n    print(f\"Critical horizontal wind speed: {float(result):.4f} m/s\")",
+    "execution_success": true,
+    "output": "Critical horizontal wind speed: -49.1755 m/s",
+    "stage_failed_at": null
+}
