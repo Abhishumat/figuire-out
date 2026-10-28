@@ -1,0 +1,68 @@
+{
+    "timestamp": "2026-10-28_16-21-46",
+    "prompt": "At what wind speed does a 30-degree launch angle stop being optimal?",
+    "blueprint": {
+        "is_valid_physics_problem": true,
+        "goal": "Determine the critical horizontal wind velocity at which a 30-degree launch angle ceases to maximize horizontal range (i.e., dR/d\u03b8 = 0 at \u03b8 = 30\u00b0).",
+        "methodology": "Model projectile motion subject to gravity and aerodynamic drag relative to a moving air mass (wind vector). Formulate the equations of motion for position and velocity using either linear or quadratic drag, integrate trajectory until ground impact (y=0) to obtain the range function R(\u03b8, v_w), and find the wind speed v_w where the derivative of range with respect to launch angle vanishes at \u03b8 = 30 degrees.",
+        "core_formulas": [
+            "m * d^2r/dt^2 = m * g_vec - F_drag(v_rel)",
+            "v_rel = [dx/dt - v_wind, dy/dt]",
+            "F_drag_quadratic = 0.5 * rho * C_d * A * |v_rel| * v_rel",
+            "F_drag_linear = b * v_rel",
+            "R(theta, v_wind) = x(t_impact) such that y(t_impact) = 0 and t_impact > 0",
+            "d/dtheta [R(theta, v_wind)] |_{theta = 30 deg} = 0"
+        ],
+        "input_parameters": [
+            {
+                "name": "theta_target",
+                "type": "float",
+                "unit": "rad",
+                "description": "Target optimal launch angle (30 degrees converted to radians: pi/6)"
+            },
+            {
+                "name": "v_0",
+                "type": "float",
+                "unit": "m/s",
+                "description": "Initial launch speed of the projectile"
+            }
+        ],
+        "constants": [
+            {
+                "name": "g",
+                "value": 9.80665,
+                "unit": "m/s^2",
+                "description": "Standard acceleration due to gravity"
+            },
+            {
+                "name": "rho_air",
+                "value": 1.225,
+                "unit": "kg/m^3",
+                "description": "Density of standard sea-level air"
+            }
+        ],
+        "hidden_parameters": [
+            "Initial launch velocity (v_0)",
+            "Drag model selection (quadratic vs. linear vs. constant horizontal force)",
+            "Projectile physical properties: mass (m), cross-sectional area (A), and aerodynamic drag coefficient (C_d)",
+            "Wind profile (uniform horizontal ground wind vs. altitude-dependent boundary layer)",
+            "Directionality of wind (headwind vs. tailwind convention)"
+        ],
+        "required_libraries": [
+            "scipy.integrate",
+            "scipy.optimize",
+            "numpy",
+            "sympy"
+        ],
+        "constraints_and_edge_cases": [
+            "Without drag/wind force, optimal angle over flat ground is always 45 degrees; 30 degrees is only optimal in the presence of strong headwinds or downward sloped terrain.",
+            "For quadratic drag, the equations are non-linear coupled ODEs requiring numerical root finding of dR/dtheta via scipy.optimize.root_scalar.",
+            "If modeled as a simplified constant horizontal acceleration a_w, tan(2*theta) = -g/a_w yields an analytical solution a_w = -g/sqrt(3), but wind speed v_w requires coupling through a drag law.",
+            "Trajectory must not reverse direction before impact in extreme headwind regimes."
+        ]
+    },
+    "code": "from typing import Tuple, Dict, Any, Union\nfrom scipy.integrate import solve_ivp\nfrom scipy.optimize import root_scalar\n\nclass Solver:\n    def __init__(\n        self,\n        theta_target: float = np.pi / 6,\n        v_0: float = 50.0,\n        g: float = 9.80665,\n        rho_air: float = 1.225,\n        mass: float = 0.145,\n        drag_coeff: float = 0.47,\n        radius: float = 0.0366\n    ) -> None:\n        self.theta_target: float = theta_target\n        self.v_0: float = v_0\n        self.g: float = g\n        self.rho_air: float = rho_air\n        self.mass: float = mass\n        self.drag_coeff: drag_coeff = drag_coeff\n        self.cross_sectional_area: float = np.pi * (radius ** 2)\n        self.drag_factor: float = 0.5 * self.rho_air * self.drag_coeff * self.cross_sectional_area / self.mass\n\n    def _equations_of_motion(self, t: float, state: np.ndarray, v_wind: float) -> list:\n        x, y, vx, vy = state\n        u_rel = vx - v_wind\n        v_rel = vy\n        speed_rel = np.hypot(u_rel, v_rel)\n        ax = -self.drag_factor * speed_rel * u_rel\n        ay = -self.g - self.drag_factor * speed_rel * v_rel\n        return [vx, vy, ax, ay]\n\n    def _simulate_trajectory(self, theta: float, v_wind: float) -> float:\n        vx0 = self.v_0 * np.cos(theta)\n        vy0 = self.v_0 * np.sin(theta)\n        initial_state = [0.0, 0.0, vx0, vy0]\n\n        def ground_event(t: float, state: np.ndarray, *args) -> float:\n            return state[1]\n\n        ground_event.terminal = True\n        ground_event.direction = -1\n\n        t_flight_approx = 2.0 * vy0 / self.g\n        t_span = (0.0, max(2.0, t_flight_approx * 3.0))\n\n        sol = solve_ivp(\n            fun=self._equations_of_motion,\n            t_span=t_span,\n            y0=initial_state,\n            args=(v_wind,),\n            events=ground_event,\n            rtol=1e-8,\n            atol=1e-10,\n            dense_output=True\n        )\n\n        if len(sol.t_events[0]) > 0:\n            t_impact = sol.t_events[0][0]\n            impact_state = sol.sol(t_impact)\n            return float(impact_state[0])\n        return 0.0\n\n    def _d_range_d_theta(self, theta: float, v_wind: float, d_theta: float = 1e-4) -> float:\n        r_plus = self._simulate_trajectory(theta + d_theta, v_wind)\n        r_minus = self._simulate_trajectory(theta - d_theta, v_wind)\n        return (r_plus - r_minus) / (2.0 * d_theta)\n\n    def solve(self) -> Dict[str, Union[float, str]]:\n        objective = lambda vw: self._d_range_d_theta(self.theta_target, vw)\n        bracket_low = -3.0 * self.v_0\n        bracket_high = self.v_0\n\n        sol = root_scalar(objective, bracket=[bracket_low, bracket_high], method='brentq', xtol=1e-5)\n        \n        if not sol.converged:\n            raise RuntimeError(\"Root finding failed to determine critical wind velocity.\")\n\n        critical_v_wind = float(sol.root)\n        return {\n            \"critical_wind_velocity\": critical_v_wind,\n            \"unit\": \"m/s\",\n            \"description\": f\"Critical horizontal wind velocity: {critical_v_wind:.4f} m/s (negative denotes headwind)\"\n        }\n\nif __name__ == '__main__':\n    solver = Solver()\n    result = solver.solve()\n    print(f\"Critical Wind Velocity: {result['critical_wind_velocity']:.4f} {result['unit']}\")",
+    "execution_success": false,
+    "output": "System Error: [Errno 2] No such file or directory: 'python'",
+    "stage_failed_at": "Sandbox Execution"
+}

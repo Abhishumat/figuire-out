@@ -66,7 +66,7 @@ git checkout main            # end-of-week sync
 ### 4.2 Python dependencies
 
 ```powershell
-pip install google-genai tenacity numpy sympy scipy streamlit
+pip install google-genai tenacity numpy sympy scipy streamlit dotenv
 ```
 
 > **Note** It is ideal to create a virtual environment when installing dependencies
@@ -150,7 +150,7 @@ User Hypothesis
 
 ### Phase 1: The Linear Pipeline (Current)
 - [✅] Connect LLM API to a secure Python execution sandbox.
-- [] Feed the system a basic 1D physics problem and known constants.
+- [ ] Feed the system a basic 1D physics problem and known constants.
 - [ ] Successfully generate Python code, execute it, and return the numerical answer to the LLM.
 
 ### Phase 2: The Skeptic Loop

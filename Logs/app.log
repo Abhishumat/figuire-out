@@ -80,3 +80,114 @@ if __name__ == "__main__":
     result = solver.solve()
     print(f"Critical horizontal wind speed: {float(result):.4f} m/s")
 2026-10-25 23:32:31,281 - DEBUG - Raw Execution Result: {'success': True, 'output': 'Critical horizontal wind speed: -49.1755 m/s', 'code': 'from typing import Union, Optional\n\nclass Solver:\n    def __init__(\n        self,\n        theta: float = np.pi / 6,\n        v_0: float = 20.0,\n        g: float = 9.80665,\n        gamma: float = 0.1,\n    ) -> None:\n        self.theta = float(theta)\n        self.v_0 = float(v_0)\n        self.g = float(g)\n        self.gamma = float(gamma)\n        self._validate_inputs()\n\n    def _validate_inputs(self) -> None:\n        if not (0.0 < self.theta < np.pi / 2.0):\n            raise ValueError("Launch angle theta must be strictly between 0 and pi/2 radians.")\n        if self.v_0 <= 0.0:\n            raise ValueError("Initial launch speed v_0 must be strictly positive.")\n        if self.g <= 0.0:\n            raise ValueError("Gravitational acceleration g must be strictly positive.")\n        if self.gamma <= 0.0:\n            raise ValueError("Damping coefficient gamma (b/m) must be strictly positive for finite wind speed.")\n\n    def _get_symbolic_flight_time(\n        self,\n        theta_sym: sp.Symbol,\n        v0_sym: sp.Symbol,\n        g_sym: sp.Symbol,\n        gamma_sym: sp.Symbol,\n    ) -> sp.Expr:\n        xi = 1 + (gamma_sym * v0_sym * sp.sin(theta_sym)) / g_sym\n        arg = -xi * sp.exp(-xi)\n        w_lambert = sp.LambertW(arg, 0)\n        t_flight = (w_lambert + xi) / gamma_sym\n        return t_flight\n\n    def _get_symbolic_critical_wind(self) -> sp.Expr:\n        theta_s, v0_s, g_s, gamma_s = sp.symbols("theta v_0 g gamma", positive=True)\n        t_s = self._get_symbolic_flight_time(theta_s, v0_s, g_s, gamma_s)\n\n        exp_term = sp.exp(-gamma_s * t_s)\n        numerator = sp.tan(theta_s) * (g_s * t_s - v0_s * sp.sin(theta_s)) - v0_s * sp.cos(theta_s) * exp_term\n        denominator = 1 - exp_term\n\n        w_sym = numerator / denominator\n        return w_sym\n\n    def solve(self) -> sp.Expr:\n        theta_s, v0_s, g_s, gamma_s = sp.symbols("theta v_0 g gamma", positive=True)\n        w_expr = self._get_symbolic_critical_wind()\n\n        critical_w = w_expr.subs({\n            theta_s: self.theta,\n            v0_s: self.v_0,\n            g_s: self.g,\n            gamma_s: self.gamma,\n        }).evalf()\n\n        return critical_w\n\nif __name__ == "__main__":\n    solver = Solver(theta=np.pi / 6, v_0=20.0, g=9.80665, gamma=0.1)\n    result = solver.solve()\n    print(f"Critical horizontal wind speed: {float(result):.4f} m/s")', 'logical_blueprint': 'is_valid_physics_problem=True goal=\'Determine the critical horizontal wind speed at which a launch angle of 30 degrees ceases to be the optimal angle for maximizing horizontal projectile range.\' methodology=\'Formulate equations of motion for a projectile subject to gravity and aerodynamic drag relative to a moving air mass (wind speed w). Parameterize the horizontal range R as a function of launch angle theta and wind speed w. Set the optimality condition dR/d(theta) = 0 at theta = 30 degrees and solve for the wind velocity w, or analyze the shift in the global argmax of R(theta; w).\' core_formulas=[\'m * d^2x/dt^2 = -F_drag_x(v_rel)\', \'m * d^2y/dt^2 = -m * g - F_drag_y(v_rel)\', \'v_rel = (dx/dt - w_x) * i_hat + (dy/dt) * j_hat\', \'F_drag = 0.5 * rho * C_d * A * |v_rel| * v_rel (quadratic drag) or b * v_rel (linear drag)\', \'R(theta, w) = x(t_impact) where y(t_impact) = 0 and t_impact > 0\', \'Optimality condition: [d/d(theta) R(theta, w)]_{theta = 30 deg} = 0, with d^2/d(theta)^2 R(theta, w) < 0\'] input_parameters=[Parameter(name=\'theta\', type=\'float\', unit=\'rad\', description=\'Specified launch angle (pi/6 rad or 30 degrees)\'), Parameter(name=\'v_0\', type=\'float\', unit=\'m/s\', description=\'Initial launch speed of the projectile\')] constants=[Constant(name=\'g\', value=9.80665, unit=\'m/s^2\', description="Standard acceleration due to Earth\'s gravity")] hidden_parameters=[\'Initial launch velocity (v_0)\', \'Drag model specification (linear/Stokes vs. quadratic/Newtonian drag, or idealized constant wind acceleration)\', \'Projectile physical characteristics (mass m, cross-sectional area A, drag coefficient C_d)\', \'Fluid medium density (air density rho)\', \'Wind direction (headwind vs. tailwind)\', \'Elevation/launch height relative to landing surface\'] required_libraries=[\'numpy\', \'scipy.integrate\', \'scipy.optimize\', \'sympy\'] constraints_and_edge_cases=[\'In vacuum (zero drag, zero wind on a flat plane), optimal angle is strictly 45 degrees; 30 degrees is never optimal unless launch height > 0, inclined terrain exists, or asymmetric wind/drag forces act on the projectile.\', \'If modeled with constant wind force, the projectile must not reverse direction before hitting the ground.\', \'Bifurcation or multiple local maxima in range R(theta) can occur for strong headwind/tailwind regimes.\', \'Ground impact condition requires y(t) = 0 with dy/dt < 0.\']'}
+2026-10-28 16:21:46,714 - INFO - 1. Reasoning...
+2026-10-28 16:27:18,435 - INFO - 2. Generating Code Class...
+2026-10-28 16:29:14,682 - INFO - 3. Executing in Sandbox...
+2026-10-28 16:29:15,055 - ERROR - An unexpected error occurred during execution: [Errno 2] No such file or directory: 'python'
+Traceback (most recent call last):
+  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/Agent/agentic_logic.py", line 214, in solve
+    result = self.sandbox.execute(code, str(blueprint))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/Agent/agentic_logic.py", line 129, in execute
+    result = subprocess.run(
+             ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/usr/lib/python3.12/subprocess.py", line 1955, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: 'python'
+2026-10-28 16:29:15,057 - ERROR - Execution Failed.
+2026-10-28 16:29:15,058 - DEBUG - Generated Code:
+from typing import Tuple, Dict, Any, Union
+from scipy.integrate import solve_ivp
+from scipy.optimize import root_scalar
+
+class Solver:
+    def __init__(
+        self,
+        theta_target: float = np.pi / 6,
+        v_0: float = 50.0,
+        g: float = 9.80665,
+        rho_air: float = 1.225,
+        mass: float = 0.145,
+        drag_coeff: float = 0.47,
+        radius: float = 0.0366
+    ) -> None:
+        self.theta_target: float = theta_target
+        self.v_0: float = v_0
+        self.g: float = g
+        self.rho_air: float = rho_air
+        self.mass: float = mass
+        self.drag_coeff: drag_coeff = drag_coeff
+        self.cross_sectional_area: float = np.pi * (radius ** 2)
+        self.drag_factor: float = 0.5 * self.rho_air * self.drag_coeff * self.cross_sectional_area / self.mass
+
+    def _equations_of_motion(self, t: float, state: np.ndarray, v_wind: float) -> list:
+        x, y, vx, vy = state
+        u_rel = vx - v_wind
+        v_rel = vy
+        speed_rel = np.hypot(u_rel, v_rel)
+        ax = -self.drag_factor * speed_rel * u_rel
+        ay = -self.g - self.drag_factor * speed_rel * v_rel
+        return [vx, vy, ax, ay]
+
+    def _simulate_trajectory(self, theta: float, v_wind: float) -> float:
+        vx0 = self.v_0 * np.cos(theta)
+        vy0 = self.v_0 * np.sin(theta)
+        initial_state = [0.0, 0.0, vx0, vy0]
+
+        def ground_event(t: float, state: np.ndarray, *args) -> float:
+            return state[1]
+
+        ground_event.terminal = True
+        ground_event.direction = -1
+
+        t_flight_approx = 2.0 * vy0 / self.g
+        t_span = (0.0, max(2.0, t_flight_approx * 3.0))
+
+        sol = solve_ivp(
+            fun=self._equations_of_motion,
+            t_span=t_span,
+            y0=initial_state,
+            args=(v_wind,),
+            events=ground_event,
+            rtol=1e-8,
+            atol=1e-10,
+            dense_output=True
+        )
+
+        if len(sol.t_events[0]) > 0:
+            t_impact = sol.t_events[0][0]
+            impact_state = sol.sol(t_impact)
+            return float(impact_state[0])
+        return 0.0
+
+    def _d_range_d_theta(self, theta: float, v_wind: float, d_theta: float = 1e-4) -> float:
+        r_plus = self._simulate_trajectory(theta + d_theta, v_wind)
+        r_minus = self._simulate_trajectory(theta - d_theta, v_wind)
+        return (r_plus - r_minus) / (2.0 * d_theta)
+
+    def solve(self) -> Dict[str, Union[float, str]]:
+        objective = lambda vw: self._d_range_d_theta(self.theta_target, vw)
+        bracket_low = -3.0 * self.v_0
+        bracket_high = self.v_0
+
+        sol = root_scalar(objective, bracket=[bracket_low, bracket_high], method='brentq', xtol=1e-5)
+        
+        if not sol.converged:
+            raise RuntimeError("Root finding failed to determine critical wind velocity.")
+
+        critical_v_wind = float(sol.root)
+        return {
+            "critical_wind_velocity": critical_v_wind,
+            "unit": "m/s",
+            "description": f"Critical horizontal wind velocity: {critical_v_wind:.4f} m/s (negative denotes headwind)"
+        }
+
+if __name__ == '__main__':
+    solver = Solver()
+    result = solver.solve()
+    print(f"Critical Wind Velocity: {result['critical_wind_velocity']:.4f} {result['unit']}")

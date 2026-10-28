@@ -1,14 +1,19 @@
-import os
+
 from google import genai
-import subprocess
+from google.genai.errors import APIError
+from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
+from dotenv import load_dotenv
+
+import sys, os , subprocess
+
 from pydantic import BaseModel, Field
 from typing import List, Optional
+
 from datetime import datetime
-from google.genai.errors import APIError  # Official SDK exception
-from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
 import json
 from logging.handlers import RotatingFileHandler
 import logging
+
 
 class Parameter(BaseModel):
     name: str
@@ -41,7 +46,8 @@ class BlueprintSchema(BaseModel):
 
 class Research_agent:
     def __init__(self,model_name):
-        self.client = genai.Client()
+        load_dotenv()
+        self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
         self.model_name = model_name
     
     @retry(
@@ -114,14 +120,14 @@ class Sandbox:
     def execute(self, code: str, blueprint: str) -> dict:
         default_libraries = "import numpy as np, sympy as sp, scipy"
         os.makedirs("Sandbox", exist_ok=True)
-        temp_file = f"Sandbox\\physics_model_{self.timestamp}.py"
-        with open(temp_file, "w") as f:
+        sim_file = f"Sandbox/physics_model_{self.timestamp}.py"
+        with open(sim_file, "w") as f:
             f.write(default_libraries + "\n")
             f.write(code)
 
         try:
             result = subprocess.run(
-                ["python", temp_file],
+                [sys.executable, sim_file],
                 capture_output=True,
                 text=True,
                 timeout=self.timeout
@@ -142,7 +148,9 @@ class Sandbox:
             }
 
 class Orchestrator:
-    """Ties the agent and sandbox together."""
+    """Ties the agent and sandbox together.
+       Includes logging and error handling.
+    """
     
     def __init__(self, model_name="gemini-3.8-flash"):
         self.agent = Research_agent(model_name)
@@ -239,6 +247,7 @@ class Orchestrator:
         return run_artifact
 
 if __name__ == "__main__":
+
     orchestrator = Orchestrator(model_name= "gemini-3.8-flash")
     user_prompt = "At what wind speed does a 30-degree launch angle stop being optimal?"
     
