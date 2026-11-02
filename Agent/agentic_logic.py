@@ -51,8 +51,8 @@ class Research_agent:
         self.model_name = model_name
     
     @retry(
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        stop=stop_after_attempt(4),
+        wait=wait_exponential(multiplier=2, min=4, max=16),
+        stop=stop_after_attempt(3),
         retry=retry_if_exception_type(APIError)
     )
 
@@ -80,8 +80,8 @@ class Research_agent:
         return BlueprintSchema.model_validate_json(response.text)
     
     @retry(
-        wait=wait_exponential(multiplier=1, min=2, max=10),
-        stop=stop_after_attempt(4),
+        wait=wait_exponential(multiplier=2, min=4, max=16),
+        stop=stop_after_attempt(3),
         retry=retry_if_exception_type(APIError)
     )
 
@@ -205,12 +205,15 @@ class Orchestrator:
                 run_artifact["output"] = "Agent determined this is not a valid physics problem."
                 run_artifact["stage_failed_at"] = "Invalid Problem"
                 return run_artifact
+
             
+
             self.logger.info("2. Generating Code Class...")
             run_artifact["stage_failed_at"] = "Code Generation"
+
             code = self.agent.coder(blueprint)
             run_artifact["code"] = code
-            
+
             self.logger.info("3. Executing in Sandbox...")
             run_artifact["stage_failed_at"] = "Sandbox Execution"
             result = self.sandbox.execute(code, str(blueprint))

@@ -1,0 +1,67 @@
+{
+    "timestamp": "2026-10-28_20-19-12",
+    "prompt": "At what wind speed does a 30-degree launch angle stop being optimal?",
+    "blueprint": {
+        "is_valid_physics_problem": true,
+        "goal": "Determine the critical wind speed at which the optimal launch angle for maximizing horizontal range equals (or ceases to be) 30 degrees.",
+        "methodology": "Formulate projectile equations of motion incorporating horizontal wind using an aerodynamic drag model (quadratic or linear drag relative to air mass). Express horizontal range as a function of launch angle and wind speed. Apply the optimality condition dR/d(theta) = 0 evaluated at theta = 30 degrees to solve for the critical wind velocity.",
+        "core_formulas": [
+            "m * d^2x/dt^2 = -0.5 * rho * C_d * A * (v_x - w) * sqrt((v_x - w)^2 + v_y^2)",
+            "m * d^2y/dt^2 = -m * g - 0.5 * rho * C_d * A * v_y * sqrt((v_x - w)^2 + v_y^2)",
+            "R(theta, w) = x(t_land) where y(t_land) = 0 and t_land > 0",
+            "partial(R)/partial(theta) = 0 evaluated at theta = 30 degrees"
+        ],
+        "input_parameters": [
+            {
+                "name": "launch_speed",
+                "type": "float",
+                "unit": "m/s",
+                "description": "Initial velocity magnitude of the projectile"
+            },
+            {
+                "name": "target_optimal_angle",
+                "type": "float",
+                "unit": "rad",
+                "description": "Launch angle of interest, specified as 30 degrees (pi/6 radians)"
+            }
+        ],
+        "constants": [
+            {
+                "name": "g",
+                "value": 9.80665,
+                "unit": "m/s^2",
+                "description": "Standard acceleration due to gravity"
+            },
+            {
+                "name": "rho_air",
+                "value": 1.225,
+                "unit": "kg/m^3",
+                "description": "Standard sea-level air density"
+            }
+        ],
+        "hidden_parameters": [
+            "drag_model_type (quadratic vs linear vs constant horizontal wind acceleration)",
+            "drag_coefficient_Cd (dimensionless aerodynamic drag coefficient)",
+            "cross_sectional_area_A (frontal area of the projectile in m^2)",
+            "mass_m (mass of the projectile in kg)",
+            "initial_launch_speed_v0 (numerical value required to make wind speed dimensional)",
+            "wind_direction (headwind vs tailwind relative to initial launch direction)"
+        ],
+        "required_libraries": [
+            "scipy.integrate.solve_ivp",
+            "scipy.optimize.minimize_scalar",
+            "scipy.optimize.root_scalar",
+            "numpy",
+            "sympy"
+        ],
+        "constraints_and_edge_cases": [
+            "In vacuum (no drag/wind force), the optimal angle on flat terrain is identically 45 degrees; a 30-degree optimal angle requires an opposing horizontal force (headwind) or upward slope.",
+            "Very high headwinds can prevent the projectile from achieving positive range, leading to negative or non-existent ground impact points in positive x.",
+            "Bifurcation or non-convexity in the range function R(theta) under turbulent drag models where local extrema may differ from global optima."
+        ]
+    },
+    "code": null,
+    "execution_success": false,
+    "output": "System Error: RetryError[<Future at 0x7b9769148ec0 state=finished raised ServerError>]",
+    "stage_failed_at": "Code Generation"
+}
