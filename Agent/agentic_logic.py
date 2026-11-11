@@ -85,7 +85,7 @@ class Research_agent:
         retry=retry_if_exception_type(APIError)
     )
 
-    def coder(self, blueprint: BlueprintSchema,previous_code: str = None, error_message: str = None) -> str:
+    def coder(self, blueprint: BlueprintSchema) -> str:
         system_prompt = (
         "You are a strict Python code generator."
         "Translate the Mathematical Blueprint into a Python class named `Solver`. "
@@ -102,22 +102,9 @@ class Research_agent:
         "10. If there is ambguitiy of some unknown variables, make sure you derrive a relationship between them and include it in the code."
         )
 
-        if previous_code and error_message:
-            fixing_prompt = (
-            f"\n\nCRITICAL ERROR IN PREVIOUS ATTEMPT:\n"
-            f"Your previous code:\n```python\n{previous_code}\n```\n"
-            f"Threw this error:\n{error_message}\n\n"
-            "Analyze the error and provide the completely fixed, executable Python code. "
-            "Output ONLY the fixed code, no explanations."
-            "Blueprint provided for reference:"
-        )
-            final_prompt = system_prompt + fixing_prompt
-        else:
-            final_prompt = system_prompt
-
         response = self.client.models.generate_content(
             model=self.model_name,
-            contents=f"{final_prompt}\nBlueprint:\n{blueprint.model_dump_json(indent=2)}"
+            contents=f"{system_prompt}\nBlueprint:\n{blueprint.model_dump_json(indent=2)}"
         )
         
         # Clean markdown if present
