@@ -85,8 +85,8 @@ class Research_agent:
         retry=retry_if_exception_type(APIError)
     )
 
-    def coder(self, blueprint: BlueprintSchema) -> str:
-        coder_system_prompt = (
+    def coder(self, blueprint: BlueprintSchema,previous_code: str = None, error_message: str = None) -> str:
+        system_prompt = (
         "You are a strict Python code generator."
         "Translate the Mathematical Blueprint into a Python class named `Solver`. "
         "Rules:\n"
@@ -101,9 +101,23 @@ class Research_agent:
         "9. Ensure units are also displayed in the output for clarity.\n"
         "10. If there is ambguitiy of some unknown variables, make sure you derrive a relationship between them and include it in the code."
         )
+
+        if previous_code and error_message:
+            fixing_prompt = (
+            f"\n\nCRITICAL ERROR IN PREVIOUS ATTEMPT:\n"
+            f"Your previous code:\n```python\n{previous_code}\n```\n"
+            f"Threw this error:\n{error_message}\n\n"
+            "Analyze the error and provide the completely fixed, executable Python code. "
+            "Output ONLY the fixed code, no explanations."
+            "Blueprint provided for reference:"
+        )
+            final_prompt = system_prompt + fixing_prompt
+        else:
+            final_prompt = system_prompt
+
         response = self.client.models.generate_content(
             model=self.model_name,
-            contents=f"{coder_system_prompt}\n\nBlueprint:\n{blueprint}"
+            contents=f"{final_prompt}\nBlueprint:\n{blueprint.model_dump_json(indent=2)}"
         )
         
         # Clean markdown if present
@@ -205,8 +219,6 @@ class Orchestrator:
                 run_artifact["output"] = "Agent determined this is not a valid physics problem."
                 run_artifact["stage_failed_at"] = "Invalid Problem"
                 return run_artifact
-
-            
 
             self.logger.info("2. Generating Code Class...")
             run_artifact["stage_failed_at"] = "Code Generation"

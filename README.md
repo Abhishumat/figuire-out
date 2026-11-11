@@ -150,8 +150,8 @@ User Hypothesis
 
 ### Phase 1: The Linear Pipeline (Current)
 - [✅] Connect LLM API to a secure Python execution sandbox.
-- [ ] Feed the system a basic 1D physics problem and known constants.
-- [ ] Successfully generate Python code, execute it, and return the numerical answer to the LLM.
+- [✅] Feed the system a basic 1D physics problem and known constants.
+- [✅] Successfully generate Python code, execute it, and return the numerical answer to the LLM.
 
 ### Phase 2: The Skeptic Loop
 - [ ] Implement the "Falsifier Directive": AI automatically generates parameter sweeps to find system breaking points.
@@ -164,7 +164,7 @@ User Hypothesis
 ---
 
 ## 🛠️ Tech Stack
-*   **AI / Orchestration**: Google Gemini 1.5 API, Groq, LangChain/LlamaIndex (optional for routing).
+*   **AI / Orchestration**: Google Gemini 3.8-flash, Groq, LangChain/LlamaIndex (optional for routing).
 *   **Backend / Engine**: Python 3.10+, `numpy`, `scipy`, `sympy`.
 *   **Frontend**: `Streamlit`.
 
@@ -179,3 +179,13 @@ To maximize efficiency, our team of three operates under strict modularity:
 
 ---
 *“Don't prove your hypothesis. Try to kill it.”*
+
+find out  hidden variables/factors
+if given a better model, which is suspposed to give better thrust,
+
+find ot how efifcient, plausible it is, theoritically, how practically possible
+materials as well
+shape and geometry
+better if it suggets a better shape
+
+adv stage, actually simulate model.
