@@ -119,11 +119,9 @@ class Sandbox:
         self.timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 
     def execute(self, code: str, blueprint: str) -> dict:
-        default_libraries = "import numpy as np, sympy as sp, scipy"
         os.makedirs("Sandbox", exist_ok=True)
         sim_file = f"Sandbox/physics_model_{self.timestamp}.py"
         with open(sim_file, "w") as f:
-            f.write(default_libraries + "\n")
             f.write(code)
 
         try:

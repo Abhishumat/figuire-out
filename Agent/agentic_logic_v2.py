@@ -3,6 +3,8 @@ from google import genai
 from google.genai.errors import APIError
 from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
 from dotenv import load_dotenv
+import ast
+import traceback
 
 import sys, os , subprocess
 
@@ -126,6 +128,28 @@ class Research_agent:
             code = code.split("\n", 1)[1].rsplit("```", 1)[0].strip()
         return code
 
+
+    def generate_report(self, run_artifact: dict) -> str:
+        report_prompt = (
+        "You are an Epistemic Scientific Reviewer. Review this experiment's history:\n"
+        f"{json.dumps(run_artifact)}\n\n"
+        "Write a strict Markdown report with three sections:\n"
+        "1. **Computational Truth:** What did the math prove?\n"
+        "2. **Falsification Boundary:** Under what extreme parameters did the model fail or break?\n"
+        "3. **Empirical Unknowns:** What real-world factors (e.g., turbulence, material limits) "
+        "were NOT included in this Python model and must be tested in a physical lab?"
+        )
+        response = self.client.models.generate_content(
+            model=self.model_name,
+            contents=f"{report_prompt}" 
+        )
+                
+        # Clean markdown if present
+        report = response.text.strip()
+        if report.startswith("```"):
+            report = report.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        return report
+
 class Sandbox:
     def __init__(self, timeout=15):
         self.timeout = timeout
@@ -160,7 +184,17 @@ class Sandbox:
                 "code": code,
                 "logical_blueprint": blueprint
             }
-
+    def check_syntax(self, code: str) -> dict:
+        """Instantly checks for syntax errors without executing the code."""
+        try:
+            # ast.parse reads the code and checks if it is valid Python
+            ast.parse(code)
+            return {"valid": True, "error": None}
+        except SyntaxError as e:
+            # If invalid, capture the exact line and error
+            error_details = traceback.format_exc(limit=0)
+            return {"valid": False, "error": error_details}
+        
 class Orchestrator:
     """Ties the agent and sandbox together.
        Includes logging and error handling.
@@ -223,21 +257,48 @@ class Orchestrator:
             self.logger.info("2. Generating Code Class...")
             run_artifact["stage_failed_at"] = "Code Generation"
 
-            code = self.agent.coder(blueprint)
-            run_artifact["code"] = code
+            
+            attempt,max_attempts = 1,3
+            current_code = None
+            current_error = None
 
-            self.logger.info("3. Executing in Sandbox...")
-            run_artifact["stage_failed_at"] = "Sandbox Execution"
-            result = self.sandbox.execute(code, str(blueprint))
-            run_artifact["execution_success"] = result["success"]
-            run_artifact["output"] = result["output"]
+            while attempt <= max_attempts:
+                self.logger.info(f"Attempt : {attempt}/{max_attempts}")
+                
+                # 1. Generate code (passes None on the first loop, passes errors on subsequent loops)
+                current_code = self.agent.coder(blueprint, current_code, current_error)
+                
+                # 2. Fast Linter Check (Saves time & compute)
+                syntax_check = self.sandbox.check_syntax(current_code)
+                if not syntax_check["valid"]:
+                    self.logger.warning(f"Syntax Error caught by Linter: {syntax_check['error']}")
+                    current_error = f"SyntaxError: {syntax_check['error']}"
+                    attempt += 1
+                    continue # Instantly loops back to the Coder without executing!
 
-            if result["success"]:
-                run_artifact["stage_failed_at"] = None
-                self.logger.info("Execution Successful!")
-                self.logger.info(f"Output: {result['output']}")
-            else:
-                self.logger.warning("Execution completed, but script threw an error.")
+                # 3. Sandbox Execution (If syntax is valid)
+                self.logger.info("3. Executing in Sandbox...")
+                run_artifact["stage_failed_at"] = "Sandbox Execution"
+                run_artifact["code"] = code
+                result = self.sandbox.execute(current_code, str(blueprint))
+                run_artifact["execution_success"] = result["success"]
+                run_artifact["output"] = result["output"]
+                
+                if result["success"]:
+                    run_artifact["stage_failed_at"] = None
+                    self.logger.info("Execution Successful!")
+                    self.logger.info(f"Output: {result['output']}")
+                    break
+                else:
+                    # Code ran, but threw a runtime error (e.g., divided by zero, missing module)
+                    self.logger.warning(f"Runtime Error: {result['output']}")
+                    current_error = result['output']
+                    attempt += 1
+
+            # Check if it failed all 3 attempts
+            if attempt > max_attempts:
+                self.logger.error("Agent failed to write working code after 3 attempts.")
+                return run_artifact # THIS WORKS W FINALLY PERFECTLY
         
         except Exception as e:
             run_artifact["execution_success"] = False
