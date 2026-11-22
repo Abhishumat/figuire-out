@@ -1,9 +1,0 @@
-{
-    "timestamp": "2026-10-25_23-11-28",
-    "prompt": "At what wind speed does a 30-degree launch angle stop being optimal?",
-    "blueprint": null,
-    "code": null,
-    "execution_success": false,
-    "output": "System Error: 'str' object has no attribute 'model_dump'",
-    "stage_failed_at": "Reasoning"
-}

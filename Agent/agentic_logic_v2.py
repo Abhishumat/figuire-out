@@ -1,7 +1,9 @@
 
+
+from openai import OpenAI
 from google import genai
-from google.genai.errors import APIError
-from tenacity import retry, wait_exponential, stop_after_attempt, retry_if_exception_type
+# from google.genai.errors import APIError
+from google.genai import types
 from dotenv import load_dotenv
 import ast
 import traceback
@@ -49,14 +51,97 @@ class BlueprintSchema(BaseModel):
 class Research_agent:
     def __init__(self,model_name):
         load_dotenv()
-        self.client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-        self.model_name = model_name
-    
-    @retry(
-        wait=wait_exponential(multiplier=2, min=4, max=16),
-        stop=stop_after_attempt(3),
-        retry=retry_if_exception_type(APIError)
-    )
+        self.gemini_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"),
+                                   http_options=types.HttpOptions(timeout=20_000))
+        self.primary_gemini_model = model_name
+        self.logger = logging.getLogger(__name__)
+
+        #fallback api
+
+        self.fallback_providers = []
+
+        if os.getenv("GROQ_API_KEY"):
+            self.fallback_providers.append({
+                "name": "Groq",
+                "client": OpenAI(
+                    base_url="https://api.groq.com/openai/v1",
+                    api_key=os.getenv("GROQ_API_KEY"),
+                    timeout=20.0,
+                    max_retries=0  # Fail fast! Don't sleep!
+                ),
+                "model": "openai/gpt-oss-120b"
+            })
+
+        if os.getenv("OPENROUTER_API_KEY"):
+            self.fallback_providers.append({
+                "name": "OpenRouter",
+                "client": OpenAI(
+                    base_url="https://openrouter.ai/api/v1",
+                    api_key=os.getenv("OPENROUTER_API_KEY"),
+                    timeout=20.0,
+                    max_retries=0
+                ),
+                "model": "openrouter/free"
+            })
+
+    def _clean_fences(self, text: str) -> str:
+        text = text.strip()
+        if text.startswith("```"):
+            text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+        return text
+
+    def _call_with_fallback(self, prompt: str, json_schema=None) -> str:
+        """Tries Gemini (fast timeout), then Gemini Lite, then Groq/OpenRouter/OpenCode."""
+        
+        # --- STEP 1: Try Primary + Lite Gemini Models ---
+        for g_model in [self.primary_gemini_model, "gemini-3.5-flash-lite"]:
+            try:
+                config = {}
+                if json_schema:
+                    config = {
+                        "response_mime_type": "application/json",
+                        "response_schema": json_schema
+                    }
+                res = self.gemini_client.models.generate_content(
+                    model=g_model,
+                    contents=prompt,
+                    config=config if config else None
+                )
+                if not res.text:
+                    raise ValueError("Empty response from Gemini")
+                if json_schema:
+                    # FIX 5: Validate INSIDE the loop so bad JSON triggers fallback
+                    return json_schema.model_validate_json(self._clean_fences(res.text))
+                return res.text
+            except Exception as e:
+                self.logger.info(f"[Fallback] {g_model} failed/timed out: {e}")
+
+        # --- STEP 2: Try OpenAI-Compatible Fallbacks (Groq -> OpenRouter) ---
+        final_prompt = prompt
+        if json_schema:
+            # Instruct fallback models to follow your exact Pydantic JSON structure
+            schema_str = json.dumps(json_schema.model_json_schema(), indent=2)
+            final_prompt += f"\n\nReturn ONLY valid JSON matching this schema:\n{schema_str}"
+
+        for provider in self.fallback_providers:
+            try:
+                self.logger.info(f"[Fallback] Trying {provider['name']} ({provider['model']})...")
+                kwargs = {"response_format": {"type": "json_object"}} if (json_schema and provider["name"] == "Groq") else {}
+                res = provider["client"].chat.completions.create(
+                    model=provider["model"],
+                    messages=[{"role": "user", "content": final_prompt}],
+                    **kwargs
+                )
+                content = res.choices[0].message.content
+                if not content:
+                    raise ValueError("Empty response")
+                if json_schema:
+                    return json_schema.model_validate_json(self._clean_fences(content))
+                return content
+            except Exception as e:
+                self.logger.info(f"[Fallback] {provider['name']} failed: {e}")
+
+        raise RuntimeError("ALL LLM providers failed or timed out.")
 
     def reason(self, user_prompt:str) -> BlueprintSchema:
         reasoner_system_prompt = (
@@ -68,24 +153,11 @@ class Research_agent:
         "4. Recommend the specific Python libraries needed (e.g., sympy, scipy.integrate, numpy).\n"
         "Do not write any executable code. Output only the logical framework."
         )
-        response = self.client.models.generate_content(
-            model=self.model_name,
-            contents=f"{reasoner_system_prompt}\n\nProblem: {user_prompt}",
-            config = {
-                # 1. Instructs the model to output raw JSON text instead of Markdown/prose.
-                "response_mime_type": "application/json",
-                
-                # 2. Forces the model to strictly adhere to your Pydantic model's structural rules.
-                "response_schema": BlueprintSchema,
-            }
+        
+        return self._call_with_fallback(
+            f"{reasoner_system_prompt}\n\nProblem: {user_prompt}",
+            json_schema=BlueprintSchema
         )
-        return BlueprintSchema.model_validate_json(response.text)
-    
-    @retry(
-        wait=wait_exponential(multiplier=2, min=4, max=16),
-        stop=stop_after_attempt(3),
-        retry=retry_if_exception_type(APIError)
-    )
 
     def coder(self, blueprint: BlueprintSchema,previous_code: str = None, error_message: str = None) -> str:
         system_prompt = (
@@ -117,16 +189,8 @@ class Research_agent:
         else:
             final_prompt = system_prompt
 
-        response = self.client.models.generate_content(
-            model=self.model_name,
-            contents=f"{final_prompt}\nBlueprint:\n{blueprint.model_dump_json(indent=2)}"
-        )
-        
-        # Clean markdown if present
-        code = response.text.strip()
-        if code.startswith("```"):
-            code = code.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-        return code
+        raw_text = self._call_with_fallback(f"{final_prompt}\nBlueprint:\n{blueprint.model_dump_json(indent=2)}")
+        return self._clean_fences(raw_text)
 
 
     def generate_report(self, run_artifact: dict) -> str:
@@ -139,16 +203,8 @@ class Research_agent:
         "3. **Empirical Unknowns:** What real-world factors (e.g., turbulence, material limits) "
         "were NOT included in this Python model and must be tested in a physical lab?"
         )
-        response = self.client.models.generate_content(
-            model=self.model_name,
-            contents=f"{report_prompt}" 
-        )
-                
-        # Clean markdown if present
-        report = response.text.strip()
-        if report.startswith("```"):
-            report = report.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-        return report
+
+        return self._call_with_fallback(report_prompt).strip()
 
 class Sandbox:
     def __init__(self, timeout=15):
@@ -227,11 +283,18 @@ class Orchestrator:
             self.logger.addHandler(file_handler)
             self.logger.addHandler(console_handler)
 
+    def report(self, run_artifact: dict):
+            self.logger.info("Generating Report...")
+            report = self.agent.generate_report(run_artifact)
+            self.logger.info("Report Generated.")
+            return report
+
     def solve(self, prompt: str):
-        code = None
+        current_code = None
+        current_error = None
         result = None
         run_timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        
+
         run_artifact = {
             "timestamp": run_timestamp,
             "prompt": prompt,
@@ -239,6 +302,7 @@ class Orchestrator:
             "code": None,
             "execution_success": False,
             "output": None,
+            "report": None,
             "stage_failed_at": None
         }
         
@@ -256,62 +320,59 @@ class Orchestrator:
 
             self.logger.info("2. Generating Code Class...")
             run_artifact["stage_failed_at"] = "Code Generation"
-
-            
             attempt,max_attempts = 1,3
-            current_code = None
-            current_error = None
 
             while attempt <= max_attempts:
-                self.logger.info(f"Attempt : {attempt}/{max_attempts}")
                 
-                # 1. Generate code (passes None on the first loop, passes errors on subsequent loops)
-                current_code = self.agent.coder(blueprint, current_code, current_error)
-                
-                # 2. Fast Linter Check (Saves time & compute)
-                syntax_check = self.sandbox.check_syntax(current_code)
-                if not syntax_check["valid"]:
-                    self.logger.warning(f"Syntax Error caught by Linter: {syntax_check['error']}")
-                    current_error = f"SyntaxError: {syntax_check['error']}"
-                    attempt += 1
-                    continue # Instantly loops back to the Coder without executing!
+                    self.logger.info(f"Attempt : {attempt}/{max_attempts}")
+                    
+                    # 1. Generate code (passes None on the first loop, passes errors on subsequent loops)
+                    current_code = self.agent.coder(blueprint, current_code, current_error)
+                    run_artifact["code"] = current_code
 
-                # 3. Sandbox Execution (If syntax is valid)
-                self.logger.info("3. Executing in Sandbox...")
-                run_artifact["stage_failed_at"] = "Sandbox Execution"
-                run_artifact["code"] = code
-                result = self.sandbox.execute(current_code, str(blueprint))
-                run_artifact["execution_success"] = result["success"]
-                run_artifact["output"] = result["output"]
-                
-                if result["success"]:
-                    run_artifact["stage_failed_at"] = None
-                    self.logger.info("Execution Successful!")
-                    self.logger.info(f"Output: {result['output']}")
-                    break
-                else:
-                    # Code ran, but threw a runtime error (e.g., divided by zero, missing module)
-                    self.logger.warning(f"Runtime Error: {result['output']}")
-                    current_error = result['output']
-                    attempt += 1
+                    # 2. Fast Linter Check (Saves time & compute)
+                    syntax_check = self.sandbox.check_syntax(current_code)
+                    if not syntax_check["valid"]:
+                        self.logger.warning(f"Syntax Error caught by Linter: {syntax_check['error']}")
+                        current_error = f"SyntaxError: {syntax_check['error']}"
+                        attempt += 1
+                        continue # Instantly loops back to the Coder without executing!
+
+                    # 3. Sandbox Execution (If syntax is valid)
+                    self.logger.info("3. Executing in Sandbox...")
+                    run_artifact["stage_failed_at"] = "Sandbox Execution"
+                    result = self.sandbox.execute(current_code, str(blueprint))
+                    run_artifact["execution_success"] = result["success"]
+                    run_artifact["output"] = result["output"]
+                    
+                    if result["success"]:
+                        run_artifact["stage_failed_at"] = None
+                        self.logger.info("Execution Successful!")
+                        self.logger.info(f"Output: {result['output']}")
+                        break
+                    else:
+                        # Code ran, but threw a runtime error (e.g., divided by zero, missing module)
+                        self.logger.warning(f"Runtime Error: {result['output']}")
+                        current_error = result['output']
+                        attempt += 1
 
             # Check if it failed all 3 attempts
             if attempt > max_attempts:
                 self.logger.error("Agent failed to write working code after 3 attempts.")
                 return run_artifact # THIS WORKS W FINALLY PERFECTLY
+            
+            # Generate report BEFORE finally: saves the History JSON
+            run_artifact["report"] = self.report(run_artifact)
+            return run_artifact["report"]
         
         except Exception as e:
             run_artifact["execution_success"] = False
             run_artifact["output"] = f"System Error: {str(e)}"
-            
-            self.logger.exception(f"An unexpected error occurred during execution: {e}")
-            self.logger.error("Execution Failed.")
-            if result and "output" in result:
-                self.logger.error(f"Error Output: {result['output']}")
+            self.logger.exception(f"Unexpected error: {e}")
 
         finally:
-            if code:
-                self.logger.debug(f"Generated Code:\n{code}")
+            if current_code:
+                self.logger.debug(f"Generated Code:\n{current_code}")
             if result:
                 self.logger.debug(f"Raw Execution Result: {result}")
             
@@ -319,12 +380,13 @@ class Orchestrator:
             log_file = os.path.join("History", f"result_history_{run_timestamp}.json")
             with open(log_file, "w") as f:
                 json.dump(run_artifact, f, indent=4)
-               
-        return run_artifact
 
+    
 if __name__ == "__main__":
 
     orchestrator = Orchestrator(model_name= "gemini-3.8-flash")
     user_prompt = "At what wind speed does a 30-degree launch angle stop being optimal?"
     
-    orchestrator.solve(user_prompt)
+    output = orchestrator.solve(user_prompt)
+    print("\n================ FINAL REPORT ================\n")
+    print(output)

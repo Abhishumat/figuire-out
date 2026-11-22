@@ -66,20 +66,42 @@ git checkout main            # end-of-week sync
 ### 4.2 Python dependencies
 
 ```powershell
-pip install google-genai tenacity numpy sympy scipy streamlit dotenv
+pip install google-genai openai numpy sympy scipy streamlit dotenv
 ```
 
 > **Note** It is ideal to create a virtual environment when installing dependencies
 
-### 4.3 Configure Your Gemini API Key
+### 4.3 Configure Your AI API Key
 
-Refer [here](https://ai.google.dev/gemini-api/docs/api-key) for creating your own API key.
+1. **Google Gemini (`GEMINI_API_KEY`)**
+   * Go to **[aistudio.google.com](https://aistudio.google.com/)** and sign in with your Google account.
+   * Click **Get API key** → **Create API key**.
+   * Copy the key (it starts with `AIza...`).
+
+2. **Groq (`GROQ_API_KEY`)** *(Your blazing-fast fallback)*
+   * Go to **[console.groq.com](https://console.groq.com/)** and sign up with Google/email.
+   * Go to **API Keys** (`console.groq.com/keys`) → **Create API Key**.
+   * Give it any name (e.g., `episteme`) and copy the key immediately (it starts with `gsk_...`—you won't be able to view it again once you close the popup).
+
+3. **OpenRouter (`OPENROUTER_API_KEY`)** *(Your safety-net fallback)*
+   * Go to **[openrouter.ai](https://openrouter.ai/)** and create a free account.
+   * Click your profile icon → **Keys** → **Create Key**.
+   * Copy the key (it starts with `sk-or-...`).
 
 The cleanest and safest way to handle your key is by saving it as an environment variable.
 
 * Mac/Linux (Terminal): ```export GEMINI_API_KEY="your_api_key_here"```
 * Windows (CMD): ```set GEMINI_API_KEY="your_api_key_here"```
 * Windows (PowerShell): ```[System.Environment]::SetEnvironmentVariable('GEMINI_API_KEY', 'YOUR_API_KEY', 'User')```
+
+In your editor, create a new file named **`.env`** and paste your keys inside like this:
+
+```env
+GEMINI_API_KEY=AIzaSyYourActualGeminiKeyHere
+GROQ_API_KEY=gsk_YourActualGroqKeyHere
+OPENROUTER_API_KEY=sk-or-v1-YourActualOpenRouterKeyHere
+```
+
 ---
 
 ### 4.4 Running the Web Ui Locally

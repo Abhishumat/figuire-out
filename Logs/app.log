@@ -1,428 +1,138 @@
-2026-10-25 23:11:28,399 - INFO - 1. Reasoning...
-2026-10-25 23:12:50,518 - ERROR - An unexpected error occurred during execution: 'str' object has no attribute 'model_dump'
+2026-10-28 22:54:46,719 - DEBUG - Raw Execution Result: {'success': True, 'output': 'critical_wind_speed: -49.175491 m/s\nwind_to_launch_ratio: -2.458775 (dimensionless)\nflight_time: 1.974497 s\neffective_horizontal_acceleration: -4.917549 m/s^2\nsmall_drag_limit_acceleration: -5.661872 m/s^2\nlaunch_angle: 30.00 degrees\nlaunch_speed: 20.00 m/s\ndrag_parameter_gamma: 0.1000 s^-1\ngravity: 9.80665 m/s^2', 'code': 'import numpy as np, sympy as sp, scipy; from typing import Dict, Any, Tuple\n\nclass Solver:\n    def __init__(self, theta: float = 30.0, v_0: float = 20.0, g: float = 9.80665, gamma: float = 0.1) -> None:\n        if theta <= 0.0 or theta >= 90.0:\n            raise ValueError("Launch angle theta must be strictly between 0 and 90 degrees.")\n        if v_0 <= 0.0:\n            raise ValueError("Initial velocity v_0 must be strictly positive.")\n        if g <= 0.0:\n            raise ValueError("Gravitational acceleration g must be strictly positive.")\n        if gamma <= 0.0:\n            raise ValueError("Drag coefficient per unit mass gamma must be strictly positive.")\n            \n        self.theta = theta\n        self.v_0 = v_0\n        self.g = g\n        self.gamma = gamma\n\n    def _derive_symbolic_expressions(self) -> Tuple[sp.Expr, sp.Expr, sp.Symbol, sp.Symbol, sp.Symbol, sp.Symbol]:\n        theta_sym = sp.Symbol(\'theta\', positive=True)\n        v0_sym = sp.Symbol(\'v_0\', positive=True)\n        g_sym = sp.Symbol(\'g\', positive=True)\n        gamma_sym = sp.Symbol(\'gamma\', positive=True)\n\n        alpha = 1 + gamma_sym * v0_sym * sp.sin(theta_sym) / g_sym\n        w_arg = -alpha * sp.exp(-alpha)\n        lambert_term = sp.LambertW(w_arg)\n        t_flight = (alpha + lambert_term) / gamma_sym\n\n        a_theta = t_flight * (1 - 1 / alpha)\n        b_theta = v0_sym * sp.cos(theta_sym) * t_flight / alpha\n\n        d_a = sp.diff(a_theta, theta_sym)\n        d_b = sp.diff(b_theta, theta_sym)\n\n        w_critical_sym = -d_b / d_a\n        return w_critical_sym, t_flight, theta_sym, v0_sym, g_sym, gamma_sym\n\n    def _compute_asymptotic_acceleration(self) -> float:\n        theta_rad = np.radians(self.theta)\n        return -float(self.g / np.tan(2.0 * theta_rad))\n\n    def solve(self) -> Dict[str, Any]:\n        w_sym, t_sym, th_s, v_s, g_s, gam_s = self._derive_symbolic_expressions()\n        \n        theta_rad_val = sp.rad(self.theta)\n        substitutions = {\n            th_s: theta_rad_val,\n            v_s: sp.Float(self.v_0),\n            g_s: sp.Float(self.g),\n            gam_s: sp.Float(self.gamma)\n        }\n\n        w_crit_val = float(sp.N(w_sym.subs(substitutions)))\n        t_flight_val = float(sp.N(t_sym.subs(substitutions)))\n        wind_to_launch_ratio = w_crit_val / self.v_0\n        effective_acc = w_crit_val * self.gamma\n        asymptotic_acc = self._compute_asymptotic_acceleration()\n\n        return {\n            "critical_wind_speed": f"{w_crit_val:.6f} m/s",\n            "wind_to_launch_ratio": f"{wind_to_launch_ratio:.6f} (dimensionless)",\n            "flight_time": f"{t_flight_val:.6f} s",\n            "effective_horizontal_acceleration": f"{effective_acc:.6f} m/s^2",\n            "small_drag_limit_acceleration": f"{asymptotic_acc:.6f} m/s^2",\n            "launch_angle": f"{self.theta:.2f} degrees",\n            "launch_speed": f"{self.v_0:.2f} m/s",\n            "drag_parameter_gamma": f"{self.gamma:.4f} s^-1",\n            "gravity": f"{self.g:.5f} m/s^2"\n        }\n\nif __name__ == \'__main__\':\n    solver = Solver(theta=30.0, v_0=20.0, g=9.80665, gamma=0.1)\n    results = solver.solve()\n    for key, val in results.items():\n        print(f"{key}: {val}")', 'logical_blueprint': "is_valid_physics_problem=True goal='Determine the critical horizontal wind speed (or wind-to-launch velocity ratio) at which an initial launch angle of 30 degrees ceases to maximize the horizontal displacement (range) of a projectile.' methodology='Model the projectile dynamics under the influence of gravity and aerodynamic drag relative to an ambient moving air mass (wind). Express the equations of motion in terms of launch speed, launch angle, and wind velocity. Derive the horizontal range as a function of launch angle and wind speed, either analytically (e.g., linear drag or impulse model) or numerically (quadratic drag). Set the derivative of the range with respect to launch angle equal to zero at a 30-degree angle to solve for the corresponding threshold wind speed.' core_formulas=['m * d^2x/dt^2 = -F_drag_x(v_rel)', 'm * d^2y/dt^2 = -m*g - F_drag_y(v_rel)', '\\\\vec{v}_{rel} = (\\\\dot{x} - w)\\\\hat{i} + \\\\dot{y}\\\\hat{j}', '\\\\vec{F}_{drag} = \\\\frac{1}{2} C_d \\\\rho A |\\\\vec{v}_{rel}| \\\\vec{v}_{rel} \\\\quad \\\\text{(Quadratic)} \\\\quad \\\\text{or} \\\\quad \\\\vec{F}_{drag} = -b \\\\vec{v}_{rel} \\\\quad \\\\text{(Linear)}', 'R(\\\\theta, w) = x(t_{impact}) \\\\quad \\\\text{where } y(t_{impact}) = 0', '\\\\left. \\\\frac{\\\\partial R(\\\\theta, w)}{\\\\partial \\\\theta} \\\\right|_{\\\\theta = 30^\\\\circ} = 0'] input_parameters=[Parameter(name='theta', type='float', unit='degrees', description='Specified launch angle (30 degrees)'), Parameter(name='v_0', type='float', unit='m/s', description='Initial launch speed of the projectile')] constants=[Constant(name='g', value=9.80665, unit='m/s^2', description='Standard acceleration due to gravity')] hidden_parameters=['Drag model choice (Linear Stokes drag vs Quadratic Newtonian drag vs Constant horizontal force approximation)', 'Aerodynamic parameters: Projectile mass (m), cross-sectional area (A), drag coefficient (C_d), and air density (rho)', 'Wind direction relative to launch (tailwind vs headwind; positive or negative w)', 'Target elevation relative to launch point (assumed flat/level ground, y = 0)'] required_libraries=['numpy', 'scipy.integrate', 'scipy.optimize', 'sympy'] constraints_and_edge_cases=['In the absence of drag/wind, the optimal angle on flat ground is 45 degrees, so 30 degrees is only optimal for a specific non-zero wind speed or drag condition.', 'For linear drag, closed-form analytic solutions using the Lambert W function exist; for quadratic drag, numerical root-finding and ODE integration are required.', 'Strong headwinds (w < 0) typically increase the optimal launch angle above 45 degrees, whereas tailwinds (w > 0) decrease the optimal launch angle below 45 degrees.', 'Ground impact condition y(t) = 0 must account for positive flight time t > 0.']"}
+2026-11-22 21:36:51,191 - INFO - 1. Reasoning...
+2026-11-22 21:36:54,105 - INFO - 2. Generating Code Class...
+2026-11-22 21:36:54,105 - INFO - Attempt : 1/3
+2026-11-22 21:36:57,358 - INFO - 3. Executing in Sandbox...
+2026-11-22 21:36:57,358 - ERROR - An unexpected error occurred during execution: 'charmap' codec can't encode character '\u03b8' in position 793: character maps to <undefined>
 Traceback (most recent call last):
-  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic.py", line 181, in solve
-    run_artifact["blueprint"] = blueprint.model_dump()
-                                ^^^^^^^^^^^^^^^^^^^^
-AttributeError: 'str' object has no attribute 'model_dump'
-2026-10-25 23:12:50,521 - ERROR - Execution Failed.
-2026-10-25 23:21:59,280 - INFO - 1. Reasoning...
-2026-10-25 23:25:41,834 - INFO - 2. Generating Code Class...
-2026-10-25 23:32:26,907 - INFO - 3. Executing in Sandbox...
-2026-10-25 23:32:31,274 - INFO - Execution Successful!
-2026-10-25 23:32:31,280 - INFO - Output: Critical horizontal wind speed: -49.1755 m/s
-2026-10-25 23:32:31,280 - DEBUG - Generated Code:
-from typing import Union, Optional
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 356, in solve
+    result = self.sandbox.execute(current_code, str(blueprint))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 231, in execute
+    f.write(code)
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u03b8' in position 793: character maps to <undefined>
+2026-11-22 21:36:57,372 - ERROR - Execution Failed.
+2026-11-22 22:44:42,731 - INFO - 1. Reasoning...
+2026-11-22 22:44:45,320 - ERROR - An unexpected error occurred during execution: 1 validation error for BlueprintSchema
+constants.1.unit
+  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]
+    For further information visit https://errors.pydantic.dev/2.14/v/string_type
+Traceback (most recent call last):
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 321, in solve
+    blueprint = self.agent.reason(prompt)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 158, in reason
+    return BlueprintSchema.model_validate_json(cleaned)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\pydantic\main.py", line 847, in model_validate_json
+    return cls.__pydantic_validator__.validate_json(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+pydantic_core._pydantic_core.ValidationError: 1 validation error for BlueprintSchema
+constants.1.unit
+  Input should be a valid string [type=string_type, input_value=None, input_type=NoneType]
+    For further information visit https://errors.pydantic.dev/2.14/v/string_type
+2026-11-22 22:44:45,320 - ERROR - Execution Failed.
+2026-11-22 22:50:15,075 - INFO - 1. Reasoning...
+2026-11-22 22:50:19,682 - INFO - 2. Generating Code Class...
+2026-11-22 22:50:19,684 - INFO - Attempt : 1/3
+2026-11-22 22:50:22,383 - INFO - 3. Executing in Sandbox...
+2026-11-22 22:50:22,383 - ERROR - An unexpected error occurred during execution: 'charmap' codec can't encode character '\u03b8' in position 680: character maps to <undefined>
+Traceback (most recent call last):
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 357, in solve
+    result = self.sandbox.execute(current_code, str(blueprint))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 231, in execute
+    f.write(code)
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u03b8' in position 680: character maps to <undefined>
+2026-11-22 22:50:22,386 - ERROR - An unexpected error occurred during execution: 'NoneType' object is not subscriptable
+Traceback (most recent call last):
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 357, in solve
+    result = self.sandbox.execute(current_code, str(blueprint))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 231, in execute
+    f.write(code)
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u03b8' in position 680: character maps to <undefined>
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agentic_logic_v2.py", line 374, in solve
+    self.logger.warning(f"Runtime Error: {result['output']}")
+                                          ~~~~~~^^^^^^^^^^
+TypeError: 'NoneType' object is not subscriptable
+2026-11-22 22:50:22,386 - ERROR - Execution Failed.
+2026-11-23 00:17:03,974 - INFO - 1. Reasoning...
+2026-11-23 00:17:09,342 - INFO - 2. Generating Code Class...
+2026-11-23 00:17:09,342 - INFO - Attempt : 1/3
+2026-11-23 00:17:35,309 - INFO - 3. Executing in Sandbox...
+2026-11-23 00:17:42,169 - INFO - Execution Successful!
+2026-11-23 00:17:42,169 - INFO - Output: Critical Wind Speed: -32.8566 m/s
+2026-11-23 00:17:42,169 - INFO - Generating Report...
+2026-11-23 00:18:11,678 - INFO - Report Generated.
+2026-11-23 00:18:11,678 - DEBUG - Generated Code:
+import numpy as np, sympy as sp, scipy.integrate, scipy.optimize
 
 class Solver:
-    def __init__(
-        self,
-        theta: float = np.pi / 6,
-        v_0: float = 20.0,
-        g: float = 9.80665,
-        gamma: float = 0.1,
-    ) -> None:
-        self.theta = float(theta)
-        self.v_0 = float(v_0)
-        self.g = float(g)
-        self.gamma = float(gamma)
-        self._validate_inputs()
+    def __init__(self, projectile_mass: float = 1.0, projectile_radius: float = 0.05, drag_coefficient: float = 0.47, initial_velocity: float = 50.0, gravity: float = 9.80665, air_density: float = 1.225) -> None:
+        self.m = projectile_mass
+        self.r = projectile_radius
+        self.C_d = drag_coefficient
+        self.v0 = initial_velocity
+        self.g = gravity
+        self.rho = air_density
+        self.A = np.pi * self.r**2
 
-    def _validate_inputs(self) -> None:
-        if not (0.0 < self.theta < np.pi / 2.0):
-            raise ValueError("Launch angle theta must be strictly between 0 and pi/2 radians.")
-        if self.v_0 <= 0.0:
-            raise ValueError("Initial launch speed v_0 must be strictly positive.")
-        if self.g <= 0.0:
-            raise ValueError("Gravitational acceleration g must be strictly positive.")
-        if self.gamma <= 0.0:
-            raise ValueError("Damping coefficient gamma (b/m) must be strictly positive for finite wind speed.")
+    def _calculate_range(self, v_wind: float, theta_deg: float) -> float:
+        theta = np.radians(theta_deg)
+        vx0 = self.v0 * np.cos(theta)
+        vy0 = self.v0 * np.sin(theta)
 
-    def _get_symbolic_flight_time(
-        self,
-        theta_sym: sp.Symbol,
-        v0_sym: sp.Symbol,
-        g_sym: sp.Symbol,
-        gamma_sym: sp.Symbol,
-    ) -> sp.Expr:
-        xi = 1 + (gamma_sym * v0_sym * sp.sin(theta_sym)) / g_sym
-        arg = -xi * sp.exp(-xi)
-        w_lambert = sp.LambertW(arg, 0)
-        t_flight = (w_lambert + xi) / gamma_sym
-        return t_flight
+        def derivatives(t, y):
+            x, vx, y_pos, vy = y
+            v_rel = np.sqrt((vx - v_wind)**2 + vy**2)
+            dvx_dt = -0.5 * self.rho * self.C_d * self.A / self.m * v_rel * (vx - v_wind)
+            dvy_dt = -self.g - 0.5 * self.rho * self.C_d * self.A / self.m * v_rel * vy
+            return [vx, dvx_dt, vy, dvy_dt]
 
-    def _get_symbolic_critical_wind(self) -> sp.Expr:
-        theta_s, v0_s, g_s, gamma_s = sp.symbols("theta v_0 g gamma", positive=True)
-        t_s = self._get_symbolic_flight_time(theta_s, v0_s, g_s, gamma_s)
+        def hit_ground(t, y):
+            return y[2]
+        hit_ground.terminal = True
+        hit_ground.direction = -1
 
-        exp_term = sp.exp(-gamma_s * t_s)
-        numerator = sp.tan(theta_s) * (g_s * t_s - v0_s * sp.sin(theta_s)) - v0_s * sp.cos(theta_s) * exp_term
-        denominator = 1 - exp_term
-
-        w_sym = numerator / denominator
-        return w_sym
-
-    def solve(self) -> sp.Expr:
-        theta_s, v0_s, g_s, gamma_s = sp.symbols("theta v_0 g gamma", positive=True)
-        w_expr = self._get_symbolic_critical_wind()
-
-        critical_w = w_expr.subs({
-            theta_s: self.theta,
-            v0_s: self.v_0,
-            g_s: self.g,
-            gamma_s: self.gamma,
-        }).evalf()
-
-        return critical_w
-
-if __name__ == "__main__":
-    solver = Solver(theta=np.pi / 6, v_0=20.0, g=9.80665, gamma=0.1)
-    result = solver.solve()
-    print(f"Critical horizontal wind speed: {float(result):.4f} m/s")
-2026-10-25 23:32:31,281 - DEBUG - Raw Execution Result: {'success': True, 'output': 'Critical horizontal wind speed: -49.1755 m/s', 'code': 'from typing import Union, Optional\n\nclass Solver:\n    def __init__(\n        self,\n        theta: float = np.pi / 6,\n        v_0: float = 20.0,\n        g: float = 9.80665,\n        gamma: float = 0.1,\n    ) -> None:\n        self.theta = float(theta)\n        self.v_0 = float(v_0)\n        self.g = float(g)\n        self.gamma = float(gamma)\n        self._validate_inputs()\n\n    def _validate_inputs(self) -> None:\n        if not (0.0 < self.theta < np.pi / 2.0):\n            raise ValueError("Launch angle theta must be strictly between 0 and pi/2 radians.")\n        if self.v_0 <= 0.0:\n            raise ValueError("Initial launch speed v_0 must be strictly positive.")\n        if self.g <= 0.0:\n            raise ValueError("Gravitational acceleration g must be strictly positive.")\n        if self.gamma <= 0.0:\n            raise ValueError("Damping coefficient gamma (b/m) must be strictly positive for finite wind speed.")\n\n    def _get_symbolic_flight_time(\n        self,\n        theta_sym: sp.Symbol,\n        v0_sym: sp.Symbol,\n        g_sym: sp.Symbol,\n        gamma_sym: sp.Symbol,\n    ) -> sp.Expr:\n        xi = 1 + (gamma_sym * v0_sym * sp.sin(theta_sym)) / g_sym\n        arg = -xi * sp.exp(-xi)\n        w_lambert = sp.LambertW(arg, 0)\n        t_flight = (w_lambert + xi) / gamma_sym\n        return t_flight\n\n    def _get_symbolic_critical_wind(self) -> sp.Expr:\n        theta_s, v0_s, g_s, gamma_s = sp.symbols("theta v_0 g gamma", positive=True)\n        t_s = self._get_symbolic_flight_time(theta_s, v0_s, g_s, gamma_s)\n\n        exp_term = sp.exp(-gamma_s * t_s)\n        numerator = sp.tan(theta_s) * (g_s * t_s - v0_s * sp.sin(theta_s)) - v0_s * sp.cos(theta_s) * exp_term\n        denominator = 1 - exp_term\n\n        w_sym = numerator / denominator\n        return w_sym\n\n    def solve(self) -> sp.Expr:\n        theta_s, v0_s, g_s, gamma_s = sp.symbols("theta v_0 g gamma", positive=True)\n        w_expr = self._get_symbolic_critical_wind()\n\n        critical_w = w_expr.subs({\n            theta_s: self.theta,\n            v0_s: self.v_0,\n            g_s: self.g,\n            gamma_s: self.gamma,\n        }).evalf()\n\n        return critical_w\n\nif __name__ == "__main__":\n    solver = Solver(theta=np.pi / 6, v_0=20.0, g=9.80665, gamma=0.1)\n    result = solver.solve()\n    print(f"Critical horizontal wind speed: {float(result):.4f} m/s")', 'logical_blueprint': 'is_valid_physics_problem=True goal=\'Determine the critical horizontal wind speed at which a launch angle of 30 degrees ceases to be the optimal angle for maximizing horizontal projectile range.\' methodology=\'Formulate equations of motion for a projectile subject to gravity and aerodynamic drag relative to a moving air mass (wind speed w). Parameterize the horizontal range R as a function of launch angle theta and wind speed w. Set the optimality condition dR/d(theta) = 0 at theta = 30 degrees and solve for the wind velocity w, or analyze the shift in the global argmax of R(theta; w).\' core_formulas=[\'m * d^2x/dt^2 = -F_drag_x(v_rel)\', \'m * d^2y/dt^2 = -m * g - F_drag_y(v_rel)\', \'v_rel = (dx/dt - w_x) * i_hat + (dy/dt) * j_hat\', \'F_drag = 0.5 * rho * C_d * A * |v_rel| * v_rel (quadratic drag) or b * v_rel (linear drag)\', \'R(theta, w) = x(t_impact) where y(t_impact) = 0 and t_impact > 0\', \'Optimality condition: [d/d(theta) R(theta, w)]_{theta = 30 deg} = 0, with d^2/d(theta)^2 R(theta, w) < 0\'] input_parameters=[Parameter(name=\'theta\', type=\'float\', unit=\'rad\', description=\'Specified launch angle (pi/6 rad or 30 degrees)\'), Parameter(name=\'v_0\', type=\'float\', unit=\'m/s\', description=\'Initial launch speed of the projectile\')] constants=[Constant(name=\'g\', value=9.80665, unit=\'m/s^2\', description="Standard acceleration due to Earth\'s gravity")] hidden_parameters=[\'Initial launch velocity (v_0)\', \'Drag model specification (linear/Stokes vs. quadratic/Newtonian drag, or idealized constant wind acceleration)\', \'Projectile physical characteristics (mass m, cross-sectional area A, drag coefficient C_d)\', \'Fluid medium density (air density rho)\', \'Wind direction (headwind vs. tailwind)\', \'Elevation/launch height relative to landing surface\'] required_libraries=[\'numpy\', \'scipy.integrate\', \'scipy.optimize\', \'sympy\'] constraints_and_edge_cases=[\'In vacuum (zero drag, zero wind on a flat plane), optimal angle is strictly 45 degrees; 30 degrees is never optimal unless launch height > 0, inclined terrain exists, or asymmetric wind/drag forces act on the projectile.\', \'If modeled with constant wind force, the projectile must not reverse direction before hitting the ground.\', \'Bifurcation or multiple local maxima in range R(theta) can occur for strong headwind/tailwind regimes.\', \'Ground impact condition requires y(t) = 0 with dy/dt < 0.\']'}
-2026-10-28 16:21:46,714 - INFO - 1. Reasoning...
-2026-10-28 16:27:18,435 - INFO - 2. Generating Code Class...
-2026-10-28 16:29:14,682 - INFO - 3. Executing in Sandbox...
-2026-10-28 16:29:15,055 - ERROR - An unexpected error occurred during execution: [Errno 2] No such file or directory: 'python'
-Traceback (most recent call last):
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/Agent/agentic_logic.py", line 214, in solve
-    result = self.sandbox.execute(code, str(blueprint))
-             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/Agent/agentic_logic.py", line 129, in execute
-    result = subprocess.run(
-             ^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/subprocess.py", line 548, in run
-    with Popen(*popenargs, **kwargs) as process:
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/subprocess.py", line 1026, in __init__
-    self._execute_child(args, executable, preexec_fn, close_fds,
-  File "/usr/lib/python3.12/subprocess.py", line 1955, in _execute_child
-    raise child_exception_type(errno_num, err_msg, err_filename)
-FileNotFoundError: [Errno 2] No such file or directory: 'python'
-2026-10-28 16:29:15,057 - ERROR - Execution Failed.
-2026-10-28 16:29:15,058 - DEBUG - Generated Code:
-from typing import Tuple, Dict, Any, Union
-from scipy.integrate import solve_ivp
-from scipy.optimize import root_scalar
-
-class Solver:
-    def __init__(
-        self,
-        theta_target: float = np.pi / 6,
-        v_0: float = 50.0,
-        g: float = 9.80665,
-        rho_air: float = 1.225,
-        mass: float = 0.145,
-        drag_coeff: float = 0.47,
-        radius: float = 0.0366
-    ) -> None:
-        self.theta_target: float = theta_target
-        self.v_0: float = v_0
-        self.g: float = g
-        self.rho_air: float = rho_air
-        self.mass: float = mass
-        self.drag_coeff: drag_coeff = drag_coeff
-        self.cross_sectional_area: float = np.pi * (radius ** 2)
-        self.drag_factor: float = 0.5 * self.rho_air * self.drag_coeff * self.cross_sectional_area / self.mass
-
-    def _equations_of_motion(self, t: float, state: np.ndarray, v_wind: float) -> list:
-        x, y, vx, vy = state
-        u_rel = vx - v_wind
-        v_rel = vy
-        speed_rel = np.hypot(u_rel, v_rel)
-        ax = -self.drag_factor * speed_rel * u_rel
-        ay = -self.g - self.drag_factor * speed_rel * v_rel
-        return [vx, vy, ax, ay]
-
-    def _simulate_trajectory(self, theta: float, v_wind: float) -> float:
-        vx0 = self.v_0 * np.cos(theta)
-        vy0 = self.v_0 * np.sin(theta)
-        initial_state = [0.0, 0.0, vx0, vy0]
-
-        def ground_event(t: float, state: np.ndarray, *args) -> float:
-            return state[1]
-
-        ground_event.terminal = True
-        ground_event.direction = -1
-
-        t_flight_approx = 2.0 * vy0 / self.g
-        t_span = (0.0, max(2.0, t_flight_approx * 3.0))
-
-        sol = solve_ivp(
-            fun=self._equations_of_motion,
-            t_span=t_span,
-            y0=initial_state,
-            args=(v_wind,),
-            events=ground_event,
-            rtol=1e-8,
-            atol=1e-10,
-            dense_output=True
+        sol = scipy.integrate.solve_ivp(
+            derivatives, [0, 100], [0, vx0, 0, vy0],
+            events=hit_ground, rtol=1e-6, atol=1e-8
         )
 
-        if len(sol.t_events[0]) > 0:
-            t_impact = sol.t_events[0][0]
-            impact_state = sol.sol(t_impact)
-            return float(impact_state[0])
+        if sol.t_events and len(sol.t_events[0]) > 0:
+            return sol.y[0, -1]
         return 0.0
 
-    def _d_range_d_theta(self, theta: float, v_wind: float, d_theta: float = 1e-4) -> float:
-        r_plus = self._simulate_trajectory(theta + d_theta, v_wind)
-        r_minus = self._simulate_trajectory(theta - d_theta, v_wind)
-        return (r_plus - r_minus) / (2.0 * d_theta)
+    def _objective_wind(self, v_wind: float) -> float:
+        dtheta = 0.1
+        theta1 = 30.0 - dtheta
+        theta2 = 30.0 + dtheta
+        r1 = self._calculate_range(v_wind, theta1)
+        r2 = self._calculate_range(v_wind, theta2)
+        dr_dtheta = (r2 - r1) / (2 * dtheta)
+        return dr_dtheta
 
-    def solve(self) -> Dict[str, Union[float, str]]:
-        objective = lambda vw: self._d_range_d_theta(self.theta_target, vw)
-        bracket_low = -3.0 * self.v_0
-        bracket_high = self.v_0
-
-        sol = root_scalar(objective, bracket=[bracket_low, bracket_high], method='brentq', xtol=1e-5)
-        
-        if not sol.converged:
-            raise RuntimeError("Root finding failed to determine critical wind velocity.")
-
-        critical_v_wind = float(sol.root)
-        return {
-            "critical_wind_velocity": critical_v_wind,
-            "unit": "m/s",
-            "description": f"Critical horizontal wind velocity: {critical_v_wind:.4f} m/s (negative denotes headwind)"
-        }
+    def solve(self) -> tuple:
+        res = scipy.optimize.root_scalar(self._objective_wind, bracket=[-50.0, 50.0], method='brentq')
+        critical_wind_speed = res.root
+        return critical_wind_speed, "m/s"
 
 if __name__ == '__main__':
     solver = Solver()
-    result = solver.solve()
-    print(f"Critical Wind Velocity: {result['critical_wind_velocity']:.4f} {result['unit']}")
-2026-10-28 20:19:12,488 - INFO - 1. Reasoning...
-2026-10-28 20:28:55,436 - INFO - 2. Generating Code Class...
-2026-10-28 20:29:07,907 - ERROR - An unexpected error occurred during execution: RetryError[<Future at 0x7b9769148ec0 state=finished raised ServerError>]
-Traceback (most recent call last):
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 473, in __call__
-    result = fn(*args, **kwargs)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/Agent/agentic_logic.py", line 104, in coder
-    response = self.client.models.generate_content(
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/models.py", line 6301, in generate_content
-    response = self._generate_content_with_continuation(
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/models.py", line 6142, in _generate_content_with_continuation
-    response = self._generate_content(
-               ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/models.py", line 4681, in _generate_content
-    response = self._api_client.request(
-               ^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/_api_client.py", line 1839, in request
-    response = self._request(http_request, http_options, stream=False)
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/_api_client.py", line 1632, in _request
-    return self._retry(self._request_once, http_request, stream)  # type: ignore[no-any-return]
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 470, in __call__
-    do = self.iter(retry_state=retry_state)
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 371, in iter
-    result = action(retry_state)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 413, in exc_check
-    raise retry_exc.reraise()
-          ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 184, in reraise
-    raise self.last_attempt.result()
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 449, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 473, in __call__
-    result = fn(*args, **kwargs)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/_api_client.py", line 1609, in _request_once
-    errors.APIError.raise_for_response(response)
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/errors.py", line 173, in raise_for_response
-    cls.raise_error(response.status_code, response_json, response)
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/errors.py", line 204, in raise_error
-    raise ServerError(status_code, response_json, response)
-google.genai.errors.ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/Agent/agentic_logic.py", line 211, in solve
-    code = self.agent.coder(blueprint)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 331, in wrapped_f
-    return copy(f, *args, **kw)
-           ^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 470, in __call__
-    do = self.iter(retry_state=retry_state)
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 371, in iter
-    result = action(retry_state)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 414, in exc_check
-    raise retry_exc from fut.exception()
-tenacity.RetryError: RetryError[<Future at 0x7b9769148ec0 state=finished raised ServerError>]
-2026-10-28 20:29:08,264 - ERROR - Execution Failed.
-2026-10-28 22:02:51,725 - INFO - 1. Reasoning...
-2026-10-28 22:04:35,962 - INFO - 2. Generating Code Class...
-2026-10-28 22:09:30,073 - ERROR - An unexpected error occurred during execution: RetryError[<Future at 0x7eead271a2d0 state=finished raised ServerError>]
-Traceback (most recent call last):
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 473, in __call__
-    result = fn(*args, **kwargs)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/Agent/agentic_logic.py", line 104, in coder
-    response = self.client.models.generate_content(
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/models.py", line 6301, in generate_content
-    response = self._generate_content_with_continuation(
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/models.py", line 6142, in _generate_content_with_continuation
-    response = self._generate_content(
-               ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/models.py", line 4681, in _generate_content
-    response = self._api_client.request(
-               ^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/_api_client.py", line 1839, in request
-    response = self._request(http_request, http_options, stream=False)
-               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/_api_client.py", line 1632, in _request
-    return self._retry(self._request_once, http_request, stream)  # type: ignore[no-any-return]
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 470, in __call__
-    do = self.iter(retry_state=retry_state)
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 371, in iter
-    result = action(retry_state)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 413, in exc_check
-    raise retry_exc.reraise()
-          ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 184, in reraise
-    raise self.last_attempt.result()
-          ^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 449, in result
-    return self.__get_result()
-           ^^^^^^^^^^^^^^^^^^^
-  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
-    raise self._exception
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 473, in __call__
-    result = fn(*args, **kwargs)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/_api_client.py", line 1609, in _request_once
-    errors.APIError.raise_for_response(response)
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/errors.py", line 173, in raise_for_response
-    cls.raise_error(response.status_code, response_json, response)
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/google/genai/errors.py", line 204, in raise_error
-    raise ServerError(status_code, response_json, response)
-google.genai.errors.ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
-
-The above exception was the direct cause of the following exception:
-
-Traceback (most recent call last):
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/Agent/agentic_logic.py", line 211, in solve
-    code = self.agent.coder(blueprint)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 331, in wrapped_f
-    return copy(f, *args, **kw)
-           ^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 470, in __call__
-    do = self.iter(retry_state=retry_state)
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 371, in iter
-    result = action(retry_state)
-             ^^^^^^^^^^^^^^^^^^^
-  File "/mnt/DATA/Documents/Python-cc/Sem1/figuire-out/figout/lib/python3.12/site-packages/tenacity/__init__.py", line 414, in exc_check
-    raise retry_exc from fut.exception()
-tenacity.RetryError: RetryError[<Future at 0x7eead271a2d0 state=finished raised ServerError>]
-2026-10-28 22:09:30,079 - ERROR - Execution Failed.
-2026-10-28 22:20:54,740 - INFO - 1. Reasoning...
-2026-10-28 22:37:28,572 - INFO - 2. Generating Code Class...
-2026-10-28 22:54:39,565 - INFO - 3. Executing in Sandbox...
-2026-10-28 22:54:46,718 - INFO - Execution Successful!
-2026-10-28 22:54:46,719 - INFO - Output: critical_wind_speed: -49.175491 m/s
-wind_to_launch_ratio: -2.458775 (dimensionless)
-flight_time: 1.974497 s
-effective_horizontal_acceleration: -4.917549 m/s^2
-small_drag_limit_acceleration: -5.661872 m/s^2
-launch_angle: 30.00 degrees
-launch_speed: 20.00 m/s
-drag_parameter_gamma: 0.1000 s^-1
-gravity: 9.80665 m/s^2
-2026-10-28 22:54:46,719 - DEBUG - Generated Code:
-import numpy as np, sympy as sp, scipy; from typing import Dict, Any, Tuple
-
-class Solver:
-    def __init__(self, theta: float = 30.0, v_0: float = 20.0, g: float = 9.80665, gamma: float = 0.1) -> None:
-        if theta <= 0.0 or theta >= 90.0:
-            raise ValueError("Launch angle theta must be strictly between 0 and 90 degrees.")
-        if v_0 <= 0.0:
-            raise ValueError("Initial velocity v_0 must be strictly positive.")
-        if g <= 0.0:
-            raise ValueError("Gravitational acceleration g must be strictly positive.")
-        if gamma <= 0.0:
-            raise ValueError("Drag coefficient per unit mass gamma must be strictly positive.")
-            
-        self.theta = theta
-        self.v_0 = v_0
-        self.g = g
-        self.gamma = gamma
-
-    def _derive_symbolic_expressions(self) -> Tuple[sp.Expr, sp.Expr, sp.Symbol, sp.Symbol, sp.Symbol, sp.Symbol]:
-        theta_sym = sp.Symbol('theta', positive=True)
-        v0_sym = sp.Symbol('v_0', positive=True)
-        g_sym = sp.Symbol('g', positive=True)
-        gamma_sym = sp.Symbol('gamma', positive=True)
-
-        alpha = 1 + gamma_sym * v0_sym * sp.sin(theta_sym) / g_sym
-        w_arg = -alpha * sp.exp(-alpha)
-        lambert_term = sp.LambertW(w_arg)
-        t_flight = (alpha + lambert_term) / gamma_sym
-
-        a_theta = t_flight * (1 - 1 / alpha)
-        b_theta = v0_sym * sp.cos(theta_sym) * t_flight / alpha
-
-        d_a = sp.diff(a_theta, theta_sym)
-        d_b = sp.diff(b_theta, theta_sym)
-
-        w_critical_sym = -d_b / d_a
-        return w_critical_sym, t_flight, theta_sym, v0_sym, g_sym, gamma_sym
-
-    def _compute_asymptotic_acceleration(self) -> float:
-        theta_rad = np.radians(self.theta)
-        return -float(self.g / np.tan(2.0 * theta_rad))
-
-    def solve(self) -> Dict[str, Any]:
-        w_sym, t_sym, th_s, v_s, g_s, gam_s = self._derive_symbolic_expressions()
-        
-        theta_rad_val = sp.rad(self.theta)
-        substitutions = {
-            th_s: theta_rad_val,
-            v_s: sp.Float(self.v_0),
-            g_s: sp.Float(self.g),
-            gam_s: sp.Float(self.gamma)
-        }
-
-        w_crit_val = float(sp.N(w_sym.subs(substitutions)))
-        t_flight_val = float(sp.N(t_sym.subs(substitutions)))
-        wind_to_launch_ratio = w_crit_val / self.v_0
-        effective_acc = w_crit_val * self.gamma
-        asymptotic_acc = self._compute_asymptotic_acceleration()
-
-        return {
-            "critical_wind_speed": f"{w_crit_val:.6f} m/s",
-            "wind_to_launch_ratio": f"{wind_to_launch_ratio:.6f} (dimensionless)",
-            "flight_time": f"{t_flight_val:.6f} s",
-            "effective_horizontal_acceleration": f"{effective_acc:.6f} m/s^2",
-            "small_drag_limit_acceleration": f"{asymptotic_acc:.6f} m/s^2",
-            "launch_angle": f"{self.theta:.2f} degrees",
-            "launch_speed": f"{self.v_0:.2f} m/s",
-            "drag_parameter_gamma": f"{self.gamma:.4f} s^-1",
-            "gravity": f"{self.g:.5f} m/s^2"
-        }
-
-if __name__ == '__main__':
-    solver = Solver(theta=30.0, v_0=20.0, g=9.80665, gamma=0.1)
-    results = solver.solve()
-    for key, val in results.items():
-        print(f"{key}: {val}")
-2026-10-28 22:54:46,719 - DEBUG - Raw Execution Result: {'success': True, 'output': 'critical_wind_speed: -49.175491 m/s\nwind_to_launch_ratio: -2.458775 (dimensionless)\nflight_time: 1.974497 s\neffective_horizontal_acceleration: -4.917549 m/s^2\nsmall_drag_limit_acceleration: -5.661872 m/s^2\nlaunch_angle: 30.00 degrees\nlaunch_speed: 20.00 m/s\ndrag_parameter_gamma: 0.1000 s^-1\ngravity: 9.80665 m/s^2', 'code': 'import numpy as np, sympy as sp, scipy; from typing import Dict, Any, Tuple\n\nclass Solver:\n    def __init__(self, theta: float = 30.0, v_0: float = 20.0, g: float = 9.80665, gamma: float = 0.1) -> None:\n        if theta <= 0.0 or theta >= 90.0:\n            raise ValueError("Launch angle theta must be strictly between 0 and 90 degrees.")\n        if v_0 <= 0.0:\n            raise ValueError("Initial velocity v_0 must be strictly positive.")\n        if g <= 0.0:\n            raise ValueError("Gravitational acceleration g must be strictly positive.")\n        if gamma <= 0.0:\n            raise ValueError("Drag coefficient per unit mass gamma must be strictly positive.")\n            \n        self.theta = theta\n        self.v_0 = v_0\n        self.g = g\n        self.gamma = gamma\n\n    def _derive_symbolic_expressions(self) -> Tuple[sp.Expr, sp.Expr, sp.Symbol, sp.Symbol, sp.Symbol, sp.Symbol]:\n        theta_sym = sp.Symbol(\'theta\', positive=True)\n        v0_sym = sp.Symbol(\'v_0\', positive=True)\n        g_sym = sp.Symbol(\'g\', positive=True)\n        gamma_sym = sp.Symbol(\'gamma\', positive=True)\n\n        alpha = 1 + gamma_sym * v0_sym * sp.sin(theta_sym) / g_sym\n        w_arg = -alpha * sp.exp(-alpha)\n        lambert_term = sp.LambertW(w_arg)\n        t_flight = (alpha + lambert_term) / gamma_sym\n\n        a_theta = t_flight * (1 - 1 / alpha)\n        b_theta = v0_sym * sp.cos(theta_sym) * t_flight / alpha\n\n        d_a = sp.diff(a_theta, theta_sym)\n        d_b = sp.diff(b_theta, theta_sym)\n\n        w_critical_sym = -d_b / d_a\n        return w_critical_sym, t_flight, theta_sym, v0_sym, g_sym, gamma_sym\n\n    def _compute_asymptotic_acceleration(self) -> float:\n        theta_rad = np.radians(self.theta)\n        return -float(self.g / np.tan(2.0 * theta_rad))\n\n    def solve(self) -> Dict[str, Any]:\n        w_sym, t_sym, th_s, v_s, g_s, gam_s = self._derive_symbolic_expressions()\n        \n        theta_rad_val = sp.rad(self.theta)\n        substitutions = {\n            th_s: theta_rad_val,\n            v_s: sp.Float(self.v_0),\n            g_s: sp.Float(self.g),\n            gam_s: sp.Float(self.gamma)\n        }\n\n        w_crit_val = float(sp.N(w_sym.subs(substitutions)))\n        t_flight_val = float(sp.N(t_sym.subs(substitutions)))\n        wind_to_launch_ratio = w_crit_val / self.v_0\n        effective_acc = w_crit_val * self.gamma\n        asymptotic_acc = self._compute_asymptotic_acceleration()\n\n        return {\n            "critical_wind_speed": f"{w_crit_val:.6f} m/s",\n            "wind_to_launch_ratio": f"{wind_to_launch_ratio:.6f} (dimensionless)",\n            "flight_time": f"{t_flight_val:.6f} s",\n            "effective_horizontal_acceleration": f"{effective_acc:.6f} m/s^2",\n            "small_drag_limit_acceleration": f"{asymptotic_acc:.6f} m/s^2",\n            "launch_angle": f"{self.theta:.2f} degrees",\n            "launch_speed": f"{self.v_0:.2f} m/s",\n            "drag_parameter_gamma": f"{self.gamma:.4f} s^-1",\n            "gravity": f"{self.g:.5f} m/s^2"\n        }\n\nif __name__ == \'__main__\':\n    solver = Solver(theta=30.0, v_0=20.0, g=9.80665, gamma=0.1)\n    results = solver.solve()\n    for key, val in results.items():\n        print(f"{key}: {val}")', 'logical_blueprint': "is_valid_physics_problem=True goal='Determine the critical horizontal wind speed (or wind-to-launch velocity ratio) at which an initial launch angle of 30 degrees ceases to maximize the horizontal displacement (range) of a projectile.' methodology='Model the projectile dynamics under the influence of gravity and aerodynamic drag relative to an ambient moving air mass (wind). Express the equations of motion in terms of launch speed, launch angle, and wind velocity. Derive the horizontal range as a function of launch angle and wind speed, either analytically (e.g., linear drag or impulse model) or numerically (quadratic drag). Set the derivative of the range with respect to launch angle equal to zero at a 30-degree angle to solve for the corresponding threshold wind speed.' core_formulas=['m * d^2x/dt^2 = -F_drag_x(v_rel)', 'm * d^2y/dt^2 = -m*g - F_drag_y(v_rel)', '\\\\vec{v}_{rel} = (\\\\dot{x} - w)\\\\hat{i} + \\\\dot{y}\\\\hat{j}', '\\\\vec{F}_{drag} = \\\\frac{1}{2} C_d \\\\rho A |\\\\vec{v}_{rel}| \\\\vec{v}_{rel} \\\\quad \\\\text{(Quadratic)} \\\\quad \\\\text{or} \\\\quad \\\\vec{F}_{drag} = -b \\\\vec{v}_{rel} \\\\quad \\\\text{(Linear)}', 'R(\\\\theta, w) = x(t_{impact}) \\\\quad \\\\text{where } y(t_{impact}) = 0', '\\\\left. \\\\frac{\\\\partial R(\\\\theta, w)}{\\\\partial \\\\theta} \\\\right|_{\\\\theta = 30^\\\\circ} = 0'] input_parameters=[Parameter(name='theta', type='float', unit='degrees', description='Specified launch angle (30 degrees)'), Parameter(name='v_0', type='float', unit='m/s', description='Initial launch speed of the projectile')] constants=[Constant(name='g', value=9.80665, unit='m/s^2', description='Standard acceleration due to gravity')] hidden_parameters=['Drag model choice (Linear Stokes drag vs Quadratic Newtonian drag vs Constant horizontal force approximation)', 'Aerodynamic parameters: Projectile mass (m), cross-sectional area (A), drag coefficient (C_d), and air density (rho)', 'Wind direction relative to launch (tailwind vs headwind; positive or negative w)', 'Target elevation relative to launch point (assumed flat/level ground, y = 0)'] required_libraries=['numpy', 'scipy.integrate', 'scipy.optimize', 'sympy'] constraints_and_edge_cases=['In the absence of drag/wind, the optimal angle on flat ground is 45 degrees, so 30 degrees is only optimal for a specific non-zero wind speed or drag condition.', 'For linear drag, closed-form analytic solutions using the Lambert W function exist; for quadratic drag, numerical root-finding and ODE integration are required.', 'Strong headwinds (w < 0) typically increase the optimal launch angle above 45 degrees, whereas tailwinds (w > 0) decrease the optimal launch angle below 45 degrees.', 'Ground impact condition y(t) = 0 must account for positive flight time t > 0.']"}
+    wind_speed, unit = solver.solve()
+    print(f"Critical Wind Speed: {wind_speed:.4f} {unit}")
+2026-11-23 00:18:11,678 - DEBUG - Raw Execution Result: {'success': True, 'output': 'Critical Wind Speed: -32.8566 m/s', 'code': 'import numpy as np, sympy as sp, scipy.integrate, scipy.optimize\n\nclass Solver:\n    def __init__(self, projectile_mass: float = 1.0, projectile_radius: float = 0.05, drag_coefficient: float = 0.47, initial_velocity: float = 50.0, gravity: float = 9.80665, air_density: float = 1.225) -> None:\n        self.m = projectile_mass\n        self.r = projectile_radius\n        self.C_d = drag_coefficient\n        self.v0 = initial_velocity\n        self.g = gravity\n        self.rho = air_density\n        self.A = np.pi * self.r**2\n\n    def _calculate_range(self, v_wind: float, theta_deg: float) -> float:\n        theta = np.radians(theta_deg)\n        vx0 = self.v0 * np.cos(theta)\n        vy0 = self.v0 * np.sin(theta)\n\n        def derivatives(t, y):\n            x, vx, y_pos, vy = y\n            v_rel = np.sqrt((vx - v_wind)**2 + vy**2)\n            dvx_dt = -0.5 * self.rho * self.C_d * self.A / self.m * v_rel * (vx - v_wind)\n            dvy_dt = -self.g - 0.5 * self.rho * self.C_d * self.A / self.m * v_rel * vy\n            return [vx, dvx_dt, vy, dvy_dt]\n\n        def hit_ground(t, y):\n            return y[2]\n        hit_ground.terminal = True\n        hit_ground.direction = -1\n\n        sol = scipy.integrate.solve_ivp(\n            derivatives, [0, 100], [0, vx0, 0, vy0],\n            events=hit_ground, rtol=1e-6, atol=1e-8\n        )\n\n        if sol.t_events and len(sol.t_events[0]) > 0:\n            return sol.y[0, -1]\n        return 0.0\n\n    def _objective_wind(self, v_wind: float) -> float:\n        dtheta = 0.1\n        theta1 = 30.0 - dtheta\n        theta2 = 30.0 + dtheta\n        r1 = self._calculate_range(v_wind, theta1)\n        r2 = self._calculate_range(v_wind, theta2)\n        dr_dtheta = (r2 - r1) / (2 * dtheta)\n        return dr_dtheta\n\n    def solve(self) -> tuple:\n        res = scipy.optimize.root_scalar(self._objective_wind, bracket=[-50.0, 50.0], method=\'brentq\')\n        critical_wind_speed = res.root\n        return critical_wind_speed, "m/s"\n\nif __name__ == \'__main__\':\n    solver = Solver()\n    wind_speed, unit = solver.solve()\n    print(f"Critical Wind Speed: {wind_speed:.4f} {unit}")', 'logical_blueprint': "is_valid_physics_problem=True goal='Determine the critical wind speed at which a 30-degree launch angle is no longer the optimal angle to maximize projectile range.' methodology='Set up the equations of motion for a projectile subject to gravity and aerodynamic drag (or wind resistance). Numerically or analytically solve for the trajectory range as a function of launch angle and wind speed. Find the wind speed for which the derivative of range with respect to launch angle at 30 degrees becomes zero, or where another angle yields a greater range than 30 degrees.' core_formulas=['m * dv_x/dt = -0.5 * rho * C_d * A * v_rel * (v_x - v_wind)', 'm * dv_y/dt = -m * g - 0.5 * rho * C_d * A * v_rel * v_y', 'v_rel = sqrt((v_x - v_wind)^2 + v_y^2)', 'Range = x(t_impact)'] input_parameters=[Parameter(name='projectile_mass', type='float', unit='kg', description='Mass of the projectile'), Parameter(name='projectile_radius', type='float', unit='m', description='Radius of the spherical projectile for cross-sectional area calculation'), Parameter(name='drag_coefficient', type='float', unit=None, description='Aerodynamic drag coefficient of the projectile')] constants=[Constant(name='gravity', value=9.80665, unit='m/s^2', description='Acceleration due to gravity'), Constant(name='air_density', value=1.225, unit='kg/m^3', description='Density of air at sea level')] hidden_parameters=['Projectile mass', 'Projectile radius or cross-sectional area', 'Drag coefficient', 'Initial launch velocity', 'Wind direction (assumed purely headwind or tailwind)'] required_libraries=['numpy', 'scipy.integrate', 'scipy.optimize'] constraints_and_edge_cases=['Wind is assumed to be horizontal and uniform.', 'The trajectory ends when the projectile returns to the launch height (y = 0).', 'Requires fixed initial velocity, mass, and cross-sectional area parameters to yield a specific numerical wind speed value.']"}

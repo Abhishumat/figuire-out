@@ -1,5 +1,3 @@
-"""LOGIQ — a session-based learning studio for maths, physics, and chemistry."""
-
 from __future__ import annotations
 
 import html
@@ -18,11 +16,11 @@ APP_DIR = Path(__file__).resolve().parent
 MODEL_NAME = "gemini-3.8-flash"
 
 st.set_page_config(
-    page_title="LOGIQ | Learn the thinking",
+    page_title="Figure out Web UI",
     page_icon=str(APP_DIR / "assets" / "favicon.png"),
     layout="wide",
     initial_sidebar_state="expanded",
-    menu_items={"About": "LOGIQ helps you work through maths, physics, and chemistry problems, one clear step at a time."},
+    menu_items={"About": "Figure out helps you work through your hypothesis, one clear step at a time."},
 )
 
 SOLUTION_SCHEMA: dict[str, Any] = {
@@ -63,7 +61,7 @@ SOLUTION_SCHEMA: dict[str, Any] = {
     "required": ["summary", "solution_steps", "final_answer", "key_concepts", "related_concepts", "check"],
 }
 
-SYSTEM_INSTRUCTION = """You are LOGIQ, a careful and encouraging tutor for mathematics, physics, and chemistry.
+SYSTEM_INSTRUCTION = """You are Figure out, a careful and encouraging tutor for mathematics, physics, and chemistry.
 Solve the student's problem accurately. Show a concise, checkable derivation: identify the useful principle, work
 in order, and include units and significant figures when relevant. For chemistry, balance equations and preserve
 atoms and charge. For maths, verify results when practical. State assumptions that affect the answer. If the prompt
@@ -151,7 +149,6 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-
 def _get_api_key() -> str:
     key = st.session_state.get("gemini_api_key", "").strip()
     if key:
@@ -175,7 +172,7 @@ def _ask_gemini(question: str, api_key: str, prior_messages: list[dict[str, Any]
         elif message.get("role") == "assistant":
             solution = message.get("solution", {})
             context_lines.append(
-                "LOGIQ: "
+                "Figure out: "
                 + json.dumps(
                     {
                         "summary": solution.get("summary", ""),
