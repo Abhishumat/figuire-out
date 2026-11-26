@@ -48,7 +48,7 @@ git checkout main            # end-of-week sync
 
 | Component            | Version / Notes                            |
 |----------------------|--------------------------------------------|
-| OS                   | Windows 10/11 / Ubuntu 24.0.1 (x64)        |
+| OS                   | Windows 10 / Ubuntu 24.0.1 (x64) or above  |
 | Python               | 3.11 or newer                              |
 
 ---
@@ -107,7 +107,7 @@ OPENROUTER_API_KEY=sk-or-v1-YourActualOpenRouterKeyHere
 ### 4.4 Running the Web Ui Locally
 Clone the repo and run
 ```bash
-streamlit run Ui\Webui_test.py 
+streamlit run UI\app.py
 ```
 And access it using 
  http://localhost:8501 
