@@ -733,3 +733,158 @@ if __name__ == '__main__':
     print("Projectile Range Analysis Results:")
     for key, val in result.items():
         print(f"{key}: {val}")
+2026-11-27 15:05:09,313 - INFO - 1. Reasoning...
+2026-11-27 15:05:09,693 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 15:05:09,911 - WARNING - [LLMRouter] gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 15:05:14,204 - WARNING - [Fallback Active] Succeeded with groq:openai/gpt-oss-120b after failing: ["gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}", "gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"]
+2026-11-27 15:05:14,204 - INFO - 2. Generating Code Class...
+2026-11-27 15:05:14,204 - INFO - Attempt : 1/3
+2026-11-27 15:05:32,910 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}
+2026-11-27 15:05:35,302 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"]
+2026-11-27 15:05:35,303 - INFO - 3. Executing in Sandbox...
+2026-11-27 15:05:36,386 - INFO - Execution Successful!
+2026-11-27 15:05:36,386 - INFO - Output: Symbolic Formula for V_wind (general theta): -v_0*cos(2*theta)/cos(theta)
+Symbolic Result at theta = 30 deg: -sqrt(3)*v_0**2/3
+Required Wind Speed for v_0 = 25.0 m/s: -14.4338 m/s
+Scenario: Head-wind
+2026-11-27 15:05:36,386 - INFO - 4. Generating Report...
+2026-11-27 15:05:38,474 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 15:05:41,988 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 15:05:41,988 - DEBUG - Generated Code:
+import sympy as sp
+import numpy as np
+
+class Solver:
+    def __init__(self, v_0: float = 20.0, V_wind: float = 0.0, theta: float = np.pi / 6, g: float = 9.81) -> None:
+        self.v_0 = v_0
+        self.V_wind = V_wind
+        self.theta = theta
+        self.g = g
+
+    def _derive_range_expression(self):
+        v0, theta, g, V_w = sp.symbols('v_0 theta g V_wind', real=True)
+        t_flight = 2 * v0 * sp.sin(theta) / g
+        R = (v0 * sp.cos(theta) + V_w) * t_flight
+        return R
+
+    def _derive_optimal_wind_speed(self):
+        v0, theta, V_w = sp.symbols('v_0 theta V_wind', real=True)
+        # dR/dtheta = 0 condition: v0^2 * cos(2*theta) + v0 * V_wind * cos(theta) = 0
+        cond = v0**2 * sp.cos(2 * theta) + v0 * V_w * sp.cos(theta)
+        solution = sp.solve(cond, V_w)
+        return solution[0]
+
+    def solve(self):
+        v0_sym, theta_sym, g_sym, V_w_sym = sp.symbols('v_0 theta g V_wind', real=True)
+        
+        # Derive the general wind speed formula for a given optimal angle
+        wind_speed_expr = self._derive_optimal_wind_speed()
+        
+        # Substitute the specific angle theta = 30 degrees (pi/6)
+        target_theta = sp.pi / 6
+        subbed_wind_expr = wind_speed_expr.subs(theta_sym, target_theta)
+        
+        # Evaluate symbolically and numerically
+        symbolic_result = subbed_wind_expr * v0_sym
+        
+        # Calculate numerical result using the provided v_0
+        numerical_result = subbed_wind_expr.subs(v0_sym, self.v_0)
+        
+        # Determine head-wind vs tail-wind scenario
+        val = float(numerical_result.evalf())
+        wind_type = "Head-wind" if val < 0 else "Tail-wind" if val > 0 else "No wind"
+        
+        return {
+            "symbolic_formula": wind_speed_expr,
+            "symbolic_result_at_30_deg": symbolic_result,
+            "numerical_wind_speed": val,
+            "unit": "m/s",
+            "scenario": wind_type
+        }
+
+if __name__ == '__main__':
+    solver = Solver(v_0=25.0)
+    result = solver.solve()
+    print("Symbolic Formula for V_wind (general theta):", result["symbolic_formula"])
+    print("Symbolic Result at theta = 30 deg:", result["symbolic_result_at_30_deg"])
+    print(f"Required Wind Speed for v_0 = 25.0 m/s: {result['numerical_wind_speed']:.4f} {result['unit']}")
+    print(f"Scenario: {result['scenario']}")
+2026-11-27 17:43:59,170 - INFO - 1. Reasoning (with Google Search Grounding)...
+2026-11-27 17:43:59,538 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 17:43:59,731 - WARNING - [LLMRouter] gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 17:44:03,943 - WARNING - [LLMRouter] groq:openai/gpt-oss-120b -> BadRequestError: Error code: 400 - Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details.
+2026-11-27 17:45:36,531 - WARNING - [Fallback Active] Succeeded with openrouter:openrouter/free after failing: ["gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}", "gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}", "groq:openai/gpt-oss-120b -> BadRequestError: Error code: 400 - Failed to generate JSON. Please adjust your prompt. See 'failed_generation' for more details."]
+2026-11-27 17:45:36,533 - INFO - 2. Generating Code Class...
+2026-11-27 17:45:36,534 - INFO - 2. Code Generation (coder attempt 1/3)...
+2026-11-27 17:45:54,948 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}
+2026-11-27 17:45:59,052 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"]
+2026-11-27 17:45:59,065 - INFO - 3. Executing Solver in Sandbox...
+2026-11-27 17:46:00,567 - WARNING - Solver Runtime Error: Traceback (most recent call last):
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-27_17-43-59.py", line 115, in <module>
+    for key, value in results.items():
+                      ^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'items'
+2026-11-27 17:46:00,568 - INFO - 2. Code Generation (coder attempt 2/3)...
+2026-11-27 17:46:05,190 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 17:46:08,568 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 17:46:08,570 - INFO - 3. Executing Solver in Sandbox...
+2026-11-27 17:46:09,992 - INFO - Solver Executed! Output: Optimization Results:
+  critical_headwind_speed_m_s: 14.852747937316545
+  range_at_30_deg_m: 37.77298304795548
+  range_at_45_deg_m: 37.77298304795553
+  is_sub_critical_headwind_indicator: 1.0
+  mass_kg: 0.5
+  initial_speed_m_s: 25.0
+  air_density_kg_m3: 1.225
+2026-11-27 17:46:09,993 - INFO - 4. Running Falsifier & Shape Optimizer (attempt 1/3)...
+2026-11-27 17:46:12,664 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 17:46:18,092 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 17:46:18,092 - WARNING - Falsifier Syntax Error:   File "<unknown>", line 8
+    from physics_model_2026-11-27_17-43-59 import Solver
+                           ^
+SyntaxError: invalid syntax
+
+2026-11-27 17:46:18,093 - INFO - 4. Running Falsifier & Shape Optimizer (attempt 2/3)...
+2026-11-27 17:46:20,663 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 17:46:25,581 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 17:46:50,613 - WARNING - Falsifier Runtime Error: Timeout Exceeded (25s).
+2026-11-27 17:46:50,614 - INFO - 4. Running Falsifier & Shape Optimizer (attempt 3/3)...
+2026-11-27 17:47:09,099 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}
+2026-11-27 17:47:13,634 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"]
+2026-11-27 17:47:17,704 - INFO - Falsification & Shape Optimization complete!
+2026-11-27 17:47:17,705 - INFO - 5. Generating Final Epistemic Report...
+2026-11-27 17:47:21,387 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 17:47:26,802 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 17:50:52,884 - INFO - 1. Reasoning (with Google Search Grounding)...
+2026-11-27 17:50:53,204 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 17:50:53,361 - WARNING - [LLMRouter] gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 17:50:57,763 - WARNING - [Fallback Active] Succeeded with groq:openai/gpt-oss-120b after failing: ["gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}", "gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"]
+2026-11-27 17:50:57,764 - INFO - 2. Generating Code Class...
+2026-11-27 17:50:57,765 - INFO - 2. Code Generation (coder attempt 1/3)...
+2026-11-27 17:51:16,080 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}
+2026-11-27 17:51:20,597 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"]
+2026-11-27 17:51:20,600 - INFO - 3. Executing Solver in Sandbox...
+2026-11-27 17:51:23,379 - INFO - Solver Executed! Output: Solver Results:
+  downrange_distance_m: 56.36931783996398
+  range_comparison_30deg_m: 61.76715399214875
+  range_comparison_45deg_m: 66.51308640333818
+  target_headwind_for_goal_m_s: 31.5
+  peak_dynamic_pressure_pa: 750.3125
+  wall_stress_pa: 1500.625
+  yield_stress_limit_pa: 276000000.0
+  structural_safety_margin: 183923.36526447313
+2026-11-27 17:51:23,380 - INFO - 4. Running Falsifier & Shape Optimizer (attempt 1/3)...
+2026-11-27 17:51:25,295 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 17:51:31,031 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 17:51:31,032 - WARNING - Falsifier Syntax Error:   File "<unknown>", line 5
+    from physics_model_2026-11-27_17-50-52 import Solver
+                           ^
+SyntaxError: invalid syntax
+
+2026-11-27 17:51:31,032 - INFO - 4. Running Falsifier & Shape Optimizer (attempt 2/3)...
+2026-11-27 17:51:40,839 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 17:51:45,276 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 17:52:01,159 - INFO - Falsification & Shape Optimization complete!
+2026-11-27 17:52:01,159 - INFO - 5. Generating Final Epistemic Report...
+2026-11-27 17:52:02,989 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 17:52:07,089 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]

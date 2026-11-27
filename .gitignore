@@ -2,3 +2,8 @@ figout/
 .env
 .vscode/
 Old/
+ui-old/
+__pycache__/
+Sandbox/__pycache__/
+Agent/__pycache__/
+ui/__pycache__/

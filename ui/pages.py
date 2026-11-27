@@ -6,7 +6,7 @@ import logging
 from pathlib import Path
 import streamlit as st
 
-from main import Orchestrator
+from Agent.main import Orchestrator
 from ui.renderer import ArtifactRenderer
 from ui.state import SessionStateManager
 

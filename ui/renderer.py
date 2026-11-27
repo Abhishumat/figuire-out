@@ -15,31 +15,51 @@ class ArtifactRenderer:
         elif artifact.get("output"):
             st.warning(artifact["output"])
 
-        tab_out, tab_bp, tab_code, tab_trace = st.tabs(
-            ["Simulation Output", "Blueprint", "Solver Code", "Model & Sources"]
+        tab_out, tab_falsify, tab_bp, tab_code, tab_trace = st.tabs(
+            ["Simulation Output", "Falsification & Shape", "Blueprint", "Solver Code", "Model & Sources"]
         )
 
         with tab_out:
             if artifact.get("execution_success"):
-                st.success("Sandbox execution succeeded.")
+                st.success("Baseline Solver execution succeeded.")
             else:
                 st.error(f"Failed at stage: {artifact.get('stage_failed_at', 'Unknown')}")
             if artifact.get("output"):
                 st.code(str(artifact["output"]), language="text")
 
+        with tab_falsify:
+            fdata = artifact.get("falsification_data")
+            if not fdata:
+                st.caption("No falsification data recorded for this run.")
+            else:
+                if fdata.get("all_invariants_passed"):
+                    st.success("All physical invariant checks passed.")
+                else:
+                    st.error("One or more physical invariant checks failed.")
+
+                if geom := fdata.get("geometry_optimization"):
+                    st.markdown("**Geometry & Shape Optimization**")
+                    st.json(geom)
+                if mats := fdata.get("material_checks"):
+                    st.markdown("**Material & Practical Limit Checks**")
+                    st.json(mats)
+                if deltas := fdata.get("hidden_factor_deltas"):
+                    st.markdown("**Hidden-Factor Perturbations**")
+                    st.json(deltas)
+                if checks := fdata.get("invariant_checks"):
+                    with st.expander("Invariant Check Details"):
+                        st.json(checks)
+                if fcode := artifact.get("falsification_code"):
+                    with st.expander("Falsifier Test Script"):
+                        st.code(fcode, language="python")
+
         with tab_bp:
             bp = artifact.get("blueprint")
-            if bp:
-                st.json(bp)
-            else:
-                st.caption("No blueprint generated.")
+            st.json(bp) if bp else st.caption("No blueprint generated.")
 
         with tab_code:
             code = artifact.get("code")
-            if code:
-                st.code(code, language="python")
-            else:
-                st.caption("No solver code generated.")
+            st.code(code, language="python") if code else st.caption("No solver code generated.")
 
         with tab_trace:
             trace = artifact.get("model_trace", [])
@@ -51,6 +71,5 @@ class ArtifactRenderer:
                 st.markdown(f"**{entry['step']}** — `{entry['model_used']}` ({badge})")
                 if entry.get("failed_attempts"):
                     st.caption("Skipped: " + " | ".join(entry["failed_attempts"]))
-                if entry.get("grounding_sources"):
-                    for url in entry["grounding_sources"]:
-                        st.markdown(f"- {url}")
+                for url in entry.get("grounding_sources", []):
+                    st.markdown(f"- {url}")
