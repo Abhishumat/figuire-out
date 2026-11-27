@@ -233,3 +233,261 @@ if __name__ == '__main__':
     result = solver.solve()
     print(result)
 2026-11-25 17:20:53,926 - DEBUG - Raw Execution Result: {'success': True, 'output': 'Critical wind speed ≈ -30.114 m/s (positive = headwind, negative = tailwind).', 'code': 'import numpy as np, sympy as sp, scipy.integrate as integrate, scipy.optimize as opt, typing, sys, math\n\nclass Solver:\n    def __init__(\n        self,\n        projectile_mass: float,\n        drag_coefficient: float,\n        cross_sectional_area: float,\n        muzzle_velocity: float,\n        g: float = 9.81,\n        rho: float = 1.225,\n    ) -> None:\n        self.m = projectile_mass\n        self.Cd = drag_coefficient\n        self.A = cross_sectional_area\n        self.v0 = muzzle_velocity\n        self.g = g\n        self.rho = rho\n        self.k = (self.rho * self.Cd * self.A) / (2 * self.m)  # drag factor\n\n    def _equations(self, t: float, state: typing.List[float], v_wind: float) -> typing.List[float]:\n        x, y, vx, vy = state\n        v_rel_x = vx - v_wind\n        v_rel_y = vy\n        v_rel = math.hypot(v_rel_x, v_rel_y)\n        ax = -self.k * v_rel * v_rel_x\n        ay = -self.g - self.k * v_rel * v_rel_y\n        return [vx, vy, ax, ay]\n\n    def _range(self, theta_deg: float, v_wind: float) -> float:\n        theta = math.radians(theta_deg)\n        vx0 = self.v0 * math.cos(theta)\n        vy0 = self.v0 * math.sin(theta)\n        sol = integrate.solve_ivp(\n            lambda t, y: self._equations(t, y, v_wind),\n            [0, 1000],\n            [0.0, 0.0, vx0, vy0],\n            events=self._hit_ground_event,\n            max_step=0.1,\n            rtol=1e-8,\n            atol=1e-10,\n        )\n        if sol.t_events[0].size == 0:\n            return float(\'nan\')\n        return sol.y_events[0][0][0]\n\n    def _hit_ground_event(self, t: float, state: typing.List[float]) -> float:\n        return state[1]  # y coordinate\n    _hit_ground_event.terminal = True\n    _hit_ground_event.direction = -1\n\n    def _d_range_dtheta(self, theta_deg: float, v_wind: float, h: float = 1e-3) -> float:\n        r_plus = self._range(theta_deg + h, v_wind)\n        r_minus = self._range(theta_deg - h, v_wind)\n        return (r_plus - r_minus) / (2 * h)\n\n    def _critical_wind_speed(self) -> float:\n        def func(vw):\n            return self._d_range_dtheta(30.0, vw)\n        # Search within reasonable bounds (-50 m/s tailwind to +50 m/s headwind)\n        try:\n            sol = opt.root_scalar(func, bracket=[-50.0, 50.0], method=\'brentq\')\n            if sol.converged:\n                return sol.root\n        except ValueError:\n            pass\n        # Fallback: use secant method with initial guesses\n        sol = opt.root_scalar(func, x0=-20.0, x1=20.0, method=\'secant\')\n        return sol.root if sol.converged else float(\'nan\')\n\n    def solve(self) -> str:\n        crit_wind = self._critical_wind_speed()\n        if math.isnan(crit_wind):\n            return "Critical wind speed could not be determined within search bounds."\n        else:\n            return f"Critical wind speed ≈ {crit_wind:.3f} m/s (positive = headwind, negative = tailwind)."\n\nif __name__ == \'__main__\':\n    # Example parameters: 0.02\u202fkg projectile, Cd\u202f=\u202f0.5, A\u202f=\u202f1e-4\u202fm², muzzle velocity\u202f=\u202f100\u202fm/s\n    solver = Solver(\n        projectile_mass=0.02,\n        drag_coefficient=0.5,\n        cross_sectional_area=1e-4,\n        muzzle_velocity=100.0,\n    )\n    result = solver.solve()\n    print(result)', 'logical_blueprint': "is_valid_physics_problem=True goal='Determine the critical wind speed at which a 30-degree launch angle is no longer the optimal angle to maximize projectile range.' methodology='Set up the equations of motion for a projectile subject to gravity and aerodynamic drag (wind). Numerically or analytically solve for the range as a function of launch angle and wind speed, and find the wind speed where the derivative of range with respect to launch angle at theta = 30 degrees ceases to be zero or changes behavior relative to other angles.' core_formulas=['ax = - (rho * Cd * A / (2 * m)) * v_rel * v_rel_x', 'ay = - g - (rho * Cd * A / (2 * m)) * v_rel * v_rel_y', 'v_rel_x = vx - v_wind', 'v_rel_y = vy', 'v_rel = sqrt(v_rel_x^2 + v_rel_y^2)'] input_parameters=[Parameter(name='projectile_mass', type='float', unit='kg', description='Mass of the projectile'), Parameter(name='drag_coefficient', type='float', unit=None, description='Drag coefficient of the projectile'), Parameter(name='cross_sectional_area', type='float', unit='m^2', description='Cross-sectional area of the projectile'), Parameter(name='muzzle_velocity', type='float', unit='m/s', description='Initial launch speed of the projectile')] constants=[Constant(name='g', value=9.81, unit='m/s^2', description='Acceleration due to gravity'), Constant(name='rho', value=1.225, unit='kg/m^3', description='Density of air at sea level')] hidden_parameters=['Projectile mass (m)', 'Drag coefficient (Cd)', 'Cross-sectional area (A)', 'Muzzle velocity (v0)', 'Wind direction (headwind vs tailwind)'] required_libraries=['numpy', 'scipy.integrate', 'scipy.optimize'] constraints_and_edge_cases=['Assumes constant horizontal wind', 'Assumes flat ground level launch and impact (y=0)', 'Projectile must be within standard ballistic regimes (quadratic drag)']"}
+2026-11-26 21:14:34,165 - INFO - 1. Reasoning...
+2026-11-26 21:14:55,146 - INFO - 2. Generating Code Class...
+2026-11-26 21:14:55,146 - INFO - Attempt : 1/3
+2026-11-26 21:15:01,532 - INFO - 3. Executing in Sandbox...
+2026-11-26 21:15:07,346 - WARNING - Runtime Error: Traceback (most recent call last):
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-26_21-14-34.py", line 85, in <module>
+    result = solver.solve()
+             ^^^^^^^^^^^^^^
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-26_21-14-34.py", line 70, in solve
+    opt_ang = self._find_optimal_angle(vw)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-26_21-14-34.py", line 58, in _find_optimal_angle
+    res = scipy.optimize.minimize_scalar(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\scipy\optimize\_minimize.py", line 1027, in minimize_scalar
+    res = _minimize_scalar_bounded(fun, bounds, args, **options)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\scipy\optimize\_optimize.py", line 2336, in _minimize_scalar_bounded
+    fx = func(x, *args)
+         ^^^^^^^^^^^^^^
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-26_21-14-34.py", line 55, in _objective_angle
+    return -self._calculate_range(angle, v_wind)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-26_21-14-34.py", line 39, in _calculate_range
+    sol = scipy.integrate.solve_ivp(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\scipy\integrate\_ivp\ivp.py", line 651, in solve_ivp
+    g = [event(t0, y0) for event in events]
+         ^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\scipy\integrate\_ivp\ivp.py", line 649, in <lambda>
+    events = [lambda t, x, event=event: event(t, x, *args)
+                                        ^^^^^^^^^^^^^^^^^^
+TypeError: Solver._calculate_range.<locals>.hit_ground() takes 2 positional arguments but 3 were given
+2026-11-26 21:15:07,346 - INFO - Attempt : 2/3
+2026-11-26 21:15:15,299 - INFO - 3. Executing in Sandbox...
+2026-11-26 21:15:29,205 - INFO - Execution Successful!
+2026-11-26 21:15:29,205 - INFO - Output: Critical Wind Speed: -10.0 m/s
+2026-11-26 21:15:29,205 - INFO - Generating Report...
+2026-11-26 21:15:38,007 - INFO - Report Generated.
+2026-11-26 21:15:38,007 - DEBUG - Generated Code:
+import numpy as np, sympy as sp, scipy.integrate, scipy.optimize
+
+class Solver:
+    def __init__(self, mass: float = 1.0, radius: float = 0.05, drag_coefficient: float = 0.47, muzzle_velocity: float = 20.0, g: float = 9.81, rho: float = 1.225):
+        self.mass = mass
+        self.radius = radius
+        self.drag_coefficient = drag_coefficient
+        self.muzzle_velocity = muzzle_velocity
+        self.g = g
+        self.rho = rho
+        self.area = np.pi * radius**2
+
+    def _projectile_ode(self, t: float, state: np.ndarray, v_wind: float) -> list:
+        x, y, vx, vy = state
+        if y < 0 and vy < 0:
+            return [0, 0, 0, 0]
+        v_rel_x = vx - v_wind
+        v_rel_y = vy
+        v_rel = np.sqrt(v_rel_x**2 + v_rel_y**2)
+        F_d_x = 0.5 * self.rho * self.drag_coefficient * self.area * v_rel * v_rel_x
+        F_d_y = 0.5 * self.rho * self.drag_coefficient * self.area * v_rel * v_rel_y
+        dvx_dt = -F_d_x / self.mass
+        dvy_dt = -self.g - (F_d_y / self.mass)
+        return [vx, vy, dvx_dt, dvy_dt]
+
+    def _calculate_range(self, angle_deg: float, v_wind: float) -> float:
+        theta = np.radians(angle_deg)
+        vx0 = self.muzzle_velocity * np.cos(theta)
+        vy0 = self.muzzle_velocity * np.sin(theta)
+        state0 = [0.0, 0.0, vx0, vy0]
+        
+        def hit_ground(t, state, vw):
+            return state[1]
+        hit_ground.terminal = True
+        hit_ground.direction = -1
+
+        t_max = 100.0
+        sol = scipy.integrate.solve_ivp(
+            self._projectile_ode, 
+            [0, t_max], 
+            state0, 
+            args=(v_wind,), 
+            events=hit_ground, 
+            dense_output=True,
+            max_step=0.01
+        )
+        if sol.t_events[0].size > 0:
+            t_impact = sol.t_events[0][0]
+            state_impact = sol.sol(t_impact)
+            return state_impact[0]
+        return 0.0
+
+    def _objective_angle(self, angle: float, v_wind: float) -> float:
+        return -self._calculate_range(angle, v_wind)
+
+    def _find_optimal_angle(self, v_wind: float) -> float:
+        res = scipy.optimize.minimize_scalar(
+            self._objective_angle, 
+            bounds=(10.0, 60.0), 
+            args=(v_wind,), 
+            method='bounded'
+        )
+        return res.x
+
+    def solve(self) -> dict:
+        v_winds = np.linspace(-10.0, 15.0, 51)
+        optimal_angles = []
+        for vw in v_winds:
+            opt_ang = self._find_optimal_angle(vw)
+            optimal_angles.append(opt_ang)
+        
+        optimal_angles = np.array(optimal_angles)
+        diff = np.abs(optimal_angles - 30.0)
+        idx = np.argmin(diff)
+        critical_wind_speed = v_winds[idx]
+
+        return {
+            "critical_wind_speed": critical_wind_speed,
+            "unit": "m/s"
+        }
+
+if __name__ == '__main__':
+    solver = Solver()
+    result = solver.solve()
+    print(f"Critical Wind Speed: {result['critical_wind_speed']} {result['unit']}")
+2026-11-26 21:15:38,007 - DEBUG - Raw Execution Result: {'success': True, 'output': 'Critical Wind Speed: -10.0 m/s', 'code': 'import numpy as np, sympy as sp, scipy.integrate, scipy.optimize\n\nclass Solver:\n    def __init__(self, mass: float = 1.0, radius: float = 0.05, drag_coefficient: float = 0.47, muzzle_velocity: float = 20.0, g: float = 9.81, rho: float = 1.225):\n        self.mass = mass\n        self.radius = radius\n        self.drag_coefficient = drag_coefficient\n        self.muzzle_velocity = muzzle_velocity\n        self.g = g\n        self.rho = rho\n        self.area = np.pi * radius**2\n\n    def _projectile_ode(self, t: float, state: np.ndarray, v_wind: float) -> list:\n        x, y, vx, vy = state\n        if y < 0 and vy < 0:\n            return [0, 0, 0, 0]\n        v_rel_x = vx - v_wind\n        v_rel_y = vy\n        v_rel = np.sqrt(v_rel_x**2 + v_rel_y**2)\n        F_d_x = 0.5 * self.rho * self.drag_coefficient * self.area * v_rel * v_rel_x\n        F_d_y = 0.5 * self.rho * self.drag_coefficient * self.area * v_rel * v_rel_y\n        dvx_dt = -F_d_x / self.mass\n        dvy_dt = -self.g - (F_d_y / self.mass)\n        return [vx, vy, dvx_dt, dvy_dt]\n\n    def _calculate_range(self, angle_deg: float, v_wind: float) -> float:\n        theta = np.radians(angle_deg)\n        vx0 = self.muzzle_velocity * np.cos(theta)\n        vy0 = self.muzzle_velocity * np.sin(theta)\n        state0 = [0.0, 0.0, vx0, vy0]\n        \n        def hit_ground(t, state, vw):\n            return state[1]\n        hit_ground.terminal = True\n        hit_ground.direction = -1\n\n        t_max = 100.0\n        sol = scipy.integrate.solve_ivp(\n            self._projectile_ode, \n            [0, t_max], \n            state0, \n            args=(v_wind,), \n            events=hit_ground, \n            dense_output=True,\n            max_step=0.01\n        )\n        if sol.t_events[0].size > 0:\n            t_impact = sol.t_events[0][0]\n            state_impact = sol.sol(t_impact)\n            return state_impact[0]\n        return 0.0\n\n    def _objective_angle(self, angle: float, v_wind: float) -> float:\n        return -self._calculate_range(angle, v_wind)\n\n    def _find_optimal_angle(self, v_wind: float) -> float:\n        res = scipy.optimize.minimize_scalar(\n            self._objective_angle, \n            bounds=(10.0, 60.0), \n            args=(v_wind,), \n            method=\'bounded\'\n        )\n        return res.x\n\n    def solve(self) -> dict:\n        v_winds = np.linspace(-10.0, 15.0, 51)\n        optimal_angles = []\n        for vw in v_winds:\n            opt_ang = self._find_optimal_angle(vw)\n            optimal_angles.append(opt_ang)\n        \n        optimal_angles = np.array(optimal_angles)\n        diff = np.abs(optimal_angles - 30.0)\n        idx = np.argmin(diff)\n        critical_wind_speed = v_winds[idx]\n\n        return {\n            "critical_wind_speed": critical_wind_speed,\n            "unit": "m/s"\n        }\n\nif __name__ == \'__main__\':\n    solver = Solver()\n    result = solver.solve()\n    print(f"Critical Wind Speed: {result[\'critical_wind_speed\']} {result[\'unit\']}")', 'logical_blueprint': "is_valid_physics_problem=True goal='Determine the critical wind speed at which a 30-degree launch angle is no longer the optimal angle to maximize projectile range.' methodology='Set up the equations of motion for a projectile subject to gravity and aerodynamic drag (wind). Numerically or analytically solve for the range as a function of the launch angle given a specific wind speed, and find the wind speed where the derivative of range with respect to launch angle at 30 degrees becomes zero, or where another angle yields a greater range.' core_formulas=['F_d = 0.5 * rho * C_d * A * (v_rel) * v_rel', 'm * dv/dt = m * g - F_d', 'v_rel = v - v_wind'] input_parameters=[Parameter(name='mass', type='float', unit='kg', description='Mass of the projectile'), Parameter(name='radius', type='float', unit='m', description='Radius of the spherical projectile'), Parameter(name='drag_coefficient', type='float', unit=None, description='Drag coefficient of the projectile'), Parameter(name='muzzle_velocity', type='float', unit='m/s', description='Initial launch speed of the projectile')] constants=[Constant(name='g', value=9.81, unit='m/s^2', description='Acceleration due to gravity'), Constant(name='rho', value=1.225, unit='kg/m^3', description='Density of air at sea level')] hidden_parameters=['Projectile mass', 'Projectile cross-sectional area or radius', 'Drag coefficient', 'Initial launch speed', 'Wind direction (headwind vs tailwind)'] required_libraries=['numpy', 'scipy.integrate', 'scipy.optimize'] constraints_and_edge_cases=['Assumes constant horizontal wind', 'Valid only for specified projectile characteristics (mass, size, shape)', 'Drag model assumes standard quadratic drag']"}
+2026-11-27 12:10:30,288 - INFO - 1. Reasoning...
+2026-11-27 12:10:30,659 - WARNING - [LLMRouter] gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 12:10:30,659 - ERROR - Unexpected error: All models failed: ["gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"]
+Traceback (most recent call last):
+  File "d:\Documents\Python-cc\Sem1\figuire-out\main.py", line 79, in solve
+    reason_res = self.agent.reason(prompt)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\agent.py", line 20, in reason
+    return self.llm.ask(f"{reasoner_system_prompt}\n\nUser Problem:\n{user_prompt}", schema=BlueprintSchema, code_only=False,use_search=True)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\llm.py", line 147, in ask
+    raise RuntimeError(f"All models failed: {failed_attempts}")
+RuntimeError: All models failed: ["gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"]
+2026-11-27 12:10:46,048 - INFO - 1. Reasoning...
+2026-11-27 12:10:46,326 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 12:10:46,619 - WARNING - [LLMRouter] gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 12:10:49,861 - WARNING - [Fallback Active] Succeeded with groq:openai/gpt-oss-120b after failing: ["gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}", "gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"]
+2026-11-27 12:10:49,861 - INFO - 2. Generating Code Class...
+2026-11-27 12:10:49,861 - INFO - Attempt : 1/3
+2026-11-27 12:11:08,093 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}
+2026-11-27 12:11:10,530 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"]
+2026-11-27 12:11:10,530 - INFO - 3. Executing in Sandbox...
+2026-11-27 12:11:10,570 - ERROR - Unexpected error: 'charmap' codec can't encode character '\u207b' in position 1524: character maps to <undefined>
+Traceback (most recent call last):
+  File "d:\Documents\Python-cc\Sem1\figuire-out\main.py", line 124, in solve
+    result = self.sandbox.execute(current_code, str(blueprint))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "d:\Documents\Python-cc\Sem1\figuire-out\Agent\sandbox.py", line 26, in execute
+    f.write(code)
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\encodings\cp1252.py", line 19, in encode
+    return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+UnicodeEncodeError: 'charmap' codec can't encode character '\u207b' in position 1524: character maps to <undefined>
+2026-11-27 12:15:50,401 - INFO - 1. Reasoning...
+2026-11-27 12:15:50,684 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 12:15:50,832 - WARNING - [LLMRouter] gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 12:15:53,051 - WARNING - [Fallback Active] Succeeded with groq:openai/gpt-oss-120b after failing: ["gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}", "gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"]
+2026-11-27 12:15:53,051 - INFO - 2. Generating Code Class...
+2026-11-27 12:15:53,052 - INFO - Attempt : 1/3
+2026-11-27 12:15:54,314 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 12:15:57,706 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 12:15:57,708 - INFO - 3. Executing in Sandbox...
+2026-11-27 12:16:03,410 - WARNING - Runtime Error: Traceback (most recent call last):
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-27_12-15-50.py", line 67, in <module>
+    wind_speed = solver.solve()
+                 ^^^^^^^^^^^^^^
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-27_12-15-50.py", line 62, in solve
+    V_w_crit = self._solve_wind_speed()
+               ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-27_12-15-50.py", line 58, in _solve_wind_speed
+    V_w_solution = fsolve(objective, [0.0])
+                   ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\scipy\optimize\_minpack_py.py", line 171, in fsolve
+    res = _root_hybr(_wrapped_func, x0, args, jac=fprime, **options)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\scipy\optimize\_minpack_py.py", line 239, in _root_hybr
+    shape, dtype = _check_func('fsolve', 'func', func, x0, args, n, (n,))
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\scipy\optimize\_minpack_py.py", line 24, in _check_func
+    res = atleast_1d(thefunc(*((x0[:numinputs],) + args)))
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\singh\AppData\Local\Programs\Python\Python312\Lib\site-packages\scipy\optimize\_minpack_py.py", line 159, in _wrapped_func
+    return func(*fargs)
+           ^^^^^^^^^^^^
+  File "D:\Documents\Python-cc\Sem1\figuire-out\Sandbox\physics_model_2026-11-27_12-15-50.py", line 54, in objective
+    f_lambdified = sp.lambdifying((theta_sym, v0_sym, Vw_sym, g_sym, h0_sym), dR, 'numpy')
+                   ^^^^^^^^^^^^^^
+AttributeError: module 'sympy' has no attribute 'lambdifying'
+2026-11-27 12:16:03,411 - INFO - Attempt : 2/3
+2026-11-27 12:16:23,151 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}
+2026-11-27 12:16:25,696 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"]
+2026-11-27 12:16:25,698 - INFO - 3. Executing in Sandbox...
+2026-11-27 12:16:27,294 - INFO - Execution Successful!
+2026-11-27 12:16:27,294 - INFO - Output: Critical Wind Speed (V_w): -11.5470 m/s
+2026-11-27 12:16:27,294 - INFO - 4. Generating Report...
+2026-11-27 12:16:30,683 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 12:16:34,933 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 12:16:34,935 - DEBUG - Generated Code:
+import sympy as sp
+import numpy as np
+from scipy.optimize import fsolve
+
+class Solver:
+    def __init__(self, v_0: float = 20.0, theta: float = np.pi/6, V_w: float = 0.0, g: float = 9.81, h_0: float = 0.0) -> None:
+        self.v_0 = v_0
+        self.theta_val = theta
+        self.V_w_initial = V_w
+        self.g = g
+        self.h_0 = h_0
+
+    def _derive_range_expression(self):
+        v0, theta, Vw, g, h0 = sp.symbols('v_0 theta V_w g h_0', real=True, positive=True)
+        discriminant = (v0 * sp.sin(theta))**2 + 2 * g * h0
+        t_flight = (v0 * sp.sin(theta) + sp.sqrt(discriminant)) / g
+        R = (v0 * sp.cos(theta) + Vw) * t_flight
+        return R
+
+    def _find_optimal_angle_relation(self):
+        v0, theta, Vw, g, h0 = sp.symbols('v_0 theta V_w g h_0', real=True)
+        R = self._derive_range_expression()
+        dR_dtheta = sp.diff(R, theta)
+        return dR_dtheta
+
+    def _solve_wind_speed(self) -> float:
+        v0 = self.v_0
+        g = self.g
+        h0 = self.h_0
+        target_theta = self.theta_val
+        
+        theta_sym, v0_sym, Vw_sym, g_sym, h0_sym = sp.symbols('theta v_0 V_w g h_0', real=True)
+        R_expr = (v0_sym * sp.cos(theta_sym) + Vw_sym) / g_sym * (v0_sym * sp.sin(theta_sym) + sp.sqrt((v0_sym * sp.sin(theta_sym))**2 + 2 * g_sym * h0_sym))
+        dR = sp.diff(R_expr, theta_sym)
+        
+        f_lambdified = sp.lambdify((theta_sym, v0_sym, Vw_sym, g_sym, h0_sym), dR, 'numpy')
+
+        def objective(Vw_val):
+            val = Vw_val[0]
+            if v0 + val <= 0:
+                return 1e6
+            return float(f_lambdified(target_theta, v0, val, g, h0))
+
+        V_w_solution = fsolve(objective, [self.V_w_initial])
+        return float(V_w_solution[0])
+
+    def solve(self):
+        V_w_crit = self._solve_wind_speed()
+        return V_w_crit
+
+if __name__ == '__main__':
+    solver = Solver(v_0=20.0, theta=np.pi/6, g=9.81, h_0=0.0)
+    wind_speed = solver.solve()
+    print(f"Critical Wind Speed (V_w): {wind_speed:.4f} m/s")

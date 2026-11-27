@@ -1,0 +1,93 @@
+{
+    "timestamp": "2026-11-27_12-10-46",
+    "prompt": "At what wind speed does a 30-degree launch angle stop being optimal?",
+    "blueprint": {
+        "is_valid_physics_problem": true,
+        "goal": "Determine the wind speed (tail\u2011wind) at which a 30\u00b0 launch angle ceases to maximise projectile range, i.e., the wind speed where the optimal launch angle shifts away from 30\u00b0.",
+        "methodology": "1. Write the range expression for a projectile launched with speed v\u2080 at angle \u03b8 in the presence of a constant horizontal wind speed w (tail\u2011wind). 2. Use the flight\u2011time derived from vertical motion (no vertical wind). 3. Differentiate the range with respect to \u03b8 and set the derivative to zero to obtain the optimal angle \u03b8_opt as a function of w. 4. Impose the condition \u03b8_opt = 30\u00b0 and solve the resulting equation for w. 5. Analyse the solution domain and verify physical plausibility.",
+        "core_formulas": [
+            "R(\u03b8,w)= (v\u2080 cos\u03b8 + w)\u00b7(2 v\u2080 sin\u03b8 / g) = (v\u2080\u00b2 sin2\u03b8)/g + (2 v\u2080 w sin\u03b8)/g",
+            "t_flight = 2 v\u2080 sin\u03b8 / g",
+            "dR/d\u03b8 = 0 \u2192 (v\u2080\u00b2 cos2\u03b8)/g + (2 v\u2080 w cos\u03b8)/g = 0",
+            "\u03b8_opt(w) = arctan\\left(\\frac{v\u2080}{v\u2080 + w}\\right)   (derived from setting dR/d\u03b8=0)",
+            "Condition: \u03b8_opt(w) = 30\u00b0 \u2192 solve for w"
+        ],
+        "input_parameters": [
+            {
+                "name": "v\u2080",
+                "type": "float",
+                "unit": "m\u00b7s\u207b\u00b9",
+                "description": "Initial launch speed of the projectile (magnitude of velocity vector)."
+            },
+            {
+                "name": "\u03b8",
+                "type": "float",
+                "unit": "deg",
+                "description": "Launch angle measured from the horizontal. The target condition sets \u03b8 = 30\u00b0."
+            },
+            {
+                "name": "g",
+                "type": "float",
+                "unit": "m\u00b7s\u207b\u00b2",
+                "description": "Acceleration due to gravity (\u22489.81\u202fm\u00b7s\u207b\u00b2 near Earth's surface)."
+            },
+            {
+                "name": "w",
+                "type": "float",
+                "unit": "m\u00b7s\u207b\u00b9",
+                "description": "Horizontal wind speed (positive for tail\u2011wind, negative for head\u2011wind). This is the unknown to be solved."
+            }
+        ],
+        "constants": [
+            {
+                "name": "g",
+                "value": 9.81,
+                "unit": "m\u00b7s\u207b\u00b2",
+                "description": "Standard gravitational acceleration at sea level."
+            }
+        ],
+        "hidden_parameters": [
+            "Air resistance (drag) is neglected; in reality drag modifies both vertical and horizontal motion.",
+            "Wind is assumed perfectly horizontal and aligned with the projectile\u2019s launch direction (pure tail\u2011wind).",
+            "Launch and landing heights are equal (ground\u2011level launch).",
+            "The projectile is treated as a point mass; rotational effects are ignored."
+        ],
+        "required_libraries": [
+            "sympy",
+            "numpy",
+            "scipy.optimize"
+        ],
+        "constraints_and_edge_cases": [
+            "Wind speed must be non\u2011negative for the tail\u2011wind scenario; a negative w would correspond to a head\u2011wind and the optimal angle would increase above 45\u00b0.",
+            "The solution for w must keep the argument of arctan within physical limits; if v\u2080 + w \u2264 0 the model breaks down.",
+            "Neglecting drag is valid only for low\u2011speed projectiles or very streamlined shapes; at higher speeds drag can shift the optimal angle dramatically.",
+            "\u03b8_opt derived assumes w is constant throughout the flight; variable wind profiles require numerical integration."
+        ]
+    },
+    "code": "import sympy as sp\nimport numpy as np\nfrom scipy.optimize import root\n\nclass Solver:\n    def __init__(self, v_0: float = 10.0, theta_deg: float = 30.0, g: float = 9.81, w: float = 0.0) -> None:\n        self.v_0 = v_0\n        self.theta_deg = theta_deg\n        self.g = g\n        self.w = w\n\n    def _derive_optimal_angle_equation(self):\n        v0, w_sym, theta = sp.symbols('v_0 w_sym theta', positive=True, real=True)\n        g_sym = sp.symbols('g', positive=True, real=True)\n        \n        R = (v0 * sp.cos(theta) + w_sym) * (2 * v0 * sp.sin(theta) / g_sym)\n        dR_dtheta = sp.diff(R, theta)\n        \n        return dR_dtheta\n\n    def _solve_wind_speed(self):\n        v0_val = self.v_0\n        theta_val = np.radians(self.theta_deg)\n        \n        v0, w_sym = sp.symbols('v0 w_sym', positive=True, real=True)\n        \n        theta_opt_expr = sp.atan(v0 / (v0 + w_sym))\n        \n        target_theta = theta_val\n        eq = sp.Eq(theta_opt_expr, target_theta)\n        \n        solution = sp.solve(eq, w_sym)\n        \n        if solution:\n            w_sol_expr = solution[0]\n            f_w = sp.lambdify((v0), w_sol_expr, 'numpy')\n            w_numerical = f_w(v0_val)\n            return w_sol_expr, w_numerical\n        else:\n            return None, None\n\n    def solve(self):\n        w_expr, w_val = self._solve_wind_speed()\n        return {\n            \"symbolic_wind_speed_expression\": w_expr,\n            \"numerical_wind_speed\": w_val,\n            \"unit\": \"m\u00b7s\u207b\u00b9\"\n        }\n\nif __name__ == '__main__':\n    solver = Solver(v_0=20.0, theta_deg=30.0)\n    result = solver.solve()\n    print(f\"Symbolic Expression for w: {result['symbolic_wind_speed_expression']}\")\n    print(f\"Calculated Wind Speed (v_0 = 20.0 m/s, theta = 30\u00b0): {result['numerical_wind_speed']:.4f} {result['unit']}\")",
+    "execution_success": false,
+    "output": "System Error: 'charmap' codec can't encode character '\\u207b' in position 1524: character maps to <undefined>",
+    "report": null,
+    "model_trace": [
+        {
+            "step": "reasoning",
+            "model_used": "groq:openai/gpt-oss-120b",
+            "fallback_triggered": true,
+            "failed_attempts": [
+                "gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}",
+                "gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"
+            ],
+            "grounding_sources": []
+        },
+        {
+            "step": "coder_attempt_1",
+            "model_used": "gemini:gemini-3.5-flash-lite",
+            "fallback_triggered": true,
+            "failed_attempts": [
+                "gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"
+            ],
+            "grounding_sources": []
+        }
+    ],
+    "stage_failed_at": "Sandbox Execution"
+}

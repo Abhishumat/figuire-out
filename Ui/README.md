@@ -2,34 +2,6 @@
 
 LOGIQ is a Streamlit learning studio for maths, physics, and chemistry. Home collects a problem; Chat gives its worked solution and keeps follow-up questions in a separate conversation. The top navigation also has Graph Lab and Settings.
 
-## Run locally (Windows PowerShell)
-
-1. Open a terminal in this project folder:
-
-   ```powershell
-   cd "$HOME\Documents\Codex\2026-11-06\i-want-you-to-build-a\outputs\logiq"
-   ```
-
-2. Install the dependencies into the same Python environment that will run the app:
-
-   ```powershell
-   python -m pip install -r requirements.txt
-   ```
-
-3. Launch the app:
-
-   ```powershell
-   python -m streamlit run app.py
-   ```
-
-If PowerShell says `python` was not found, refresh the **Python (default)** `python.exe` and `python3.exe` aliases in Windows **Manage app execution aliases**, then restart the terminal. If that does not work, use the interpreter path shown by VS Code's **Python: Select Interpreter** command. For the Python 3.14 installation from the setup screenshots, this path may work:
-
-```powershell
-$py = "$env:LOCALAPPDATA\Python\pythoncore-3.14-64\python.exe"
-& $py -m pip install -r requirements.txt
-& $py -m streamlit run app.py
-```
-
 ## Gemini key
 
 Open **Settings** in LOGIQ and save a key for the current app session. The password field is masked; the key is kept in session memory only, can be removed there, and is never written to the code or a project file. Alternatively, set `GEMINI_API_KEY` in the environment or Streamlit secrets. Create a key in [Google AI Studio](https://aistudio.google.com/app/apikey).
