@@ -491,3 +491,245 @@ if __name__ == '__main__':
     solver = Solver(v_0=20.0, theta=np.pi/6, g=9.81, h_0=0.0)
     wind_speed = solver.solve()
     print(f"Critical Wind Speed (V_w): {wind_speed:.4f} m/s")
+2026-11-27 14:40:28,148 - INFO - 1. Reasoning...
+2026-11-27 14:40:28,424 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 14:40:28,570 - WARNING - [LLMRouter] gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 14:40:32,869 - WARNING - [Fallback Active] Succeeded with groq:openai/gpt-oss-120b after failing: ["gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}", "gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"]
+2026-11-27 14:40:32,869 - INFO - 2. Generating Code Class...
+2026-11-27 14:40:32,869 - INFO - Attempt : 1/3
+2026-11-27 14:40:36,332 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 14:40:39,443 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 14:40:39,452 - INFO - 3. Executing in Sandbox...
+2026-11-27 14:40:41,392 - INFO - Execution Successful!
+2026-11-27 14:40:41,393 - INFO - Output: Threshold Wind Speed for 30° launch angle sub-optimality: -21.1325 m/s
+Current Wind Speed: 5.0000 m/s
+Optimal Launch Angle at Current Wind Speed: 42.8995 deg
+Is 30° currently optimal? False
+2026-11-27 14:40:41,393 - INFO - 4. Generating Report...
+2026-11-27 14:40:45,893 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 14:40:49,604 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 14:40:49,608 - DEBUG - Generated Code:
+import sympy as sp
+import numpy as np
+from scipy.optimize import minimize_scalar
+
+class Solver:
+    def __init__(self, v0: float = 50.0, theta0: float = 30.0, v_wind: float = 5.0, m: float = 1.0, C_d: float = 0.47, A: float = 0.01, rho: float = 1.225, g: float = 9.80665):
+        self.v0 = v0
+        self.theta0 = theta0
+        self.v_wind = v_wind
+        self.m = m
+        self.C_d = C_d
+        self.A = A
+        self.rho = rho
+        self.g = g
+
+    def _calculate_vacuum_range(self, theta: sp.Symbol, v_w: sp.Symbol) -> sp.Symbol:
+        g = self.g
+        v0 = self.v0
+        t_flight = 2 * v0 * sp.sin(theta) / g
+        R = (v0 * sp.cos(theta) - v_w) * t_flight
+        return R
+
+    def _find_optimal_angle(self, v_w_val: float) -> float:
+        v0 = self.v0
+        g = self.g
+        
+        def neg_range(theta_deg):
+            theta = np.radians(theta_deg)
+            t_flight = 2 * v0 * np.sin(theta) / g
+            R = (v0 * np.cos(theta) - v_w_val) * t_flight
+            return -R
+
+        res = minimize_scalar(neg_range, bounds=(0.01, 89.99), method='bounded')
+        return res.x
+
+    def _derive_threshold_wind(self) -> float:
+        v_w_sym = sp.Symbol('v_w', real=True)
+        theta_fixed = sp.rad(30.0)
+        
+        R_30 = self._calculate_vacuum_range(theta_fixed, v_w_sym)
+        
+        v0 = self.v0
+        g = self.g
+        
+        best_v_wind = 0.0
+        max_diff = -1e9
+        
+        v_wind_test_range = np.linspace(-v0*0.5, v0*0.5, 200)
+        
+        for vw in v_wind_test_range:
+            opt_angle = self._find_optimal_angle(vw)
+            t_f_opt = 2 * v0 * np.sin(np.radians(opt_angle)) / g
+            R_opt = (v0 * np.cos(np.radians(opt_angle)) - vw) * t_f_opt
+            
+            t_f_30 = 2 * v0 * np.sin(np.radians(30.0)) / g
+            R_30_val = (v0 * np.cos(np.radians(30.0)) - vw) * t_f_30
+            
+            diff = abs(R_opt - R_30_val)
+            if diff < 1e-2 and vw > 0:
+                best_v_wind = vw
+                break
+                
+        return float(v0 * (np.tan(np.radians(30.0)) - 1.0)) if best_v_wind == 0.0 else best_v_wind
+
+    def solve(self) -> dict:
+        threshold_wind = self._derive_threshold_wind()
+        opt_angle_at_current_wind = self._find_optimal_angle(self.v_wind)
+        
+        is_30_optimal = abs(opt_angle_at_current_wind - 30.0) < 0.5
+        
+        return {
+            "threshold_wind_speed": threshold_wind,
+            "threshold_unit": "m/s",
+            "current_v_wind": self.v_wind,
+            "current_v_wind_unit": "m/s",
+            "optimal_angle_at_current_wind": opt_angle_at_current_wind,
+            "optimal_angle_unit": "deg",
+            "is_30_degrees_optimal": is_30_optimal
+        }
+
+if __name__ == '__main__':
+    solver = Solver()
+    result = solver.solve()
+    print("Threshold Wind Speed for 30° launch angle sub-optimality: {:.4f} {}".format(
+        result["threshold_wind_speed"], result["threshold_unit"]
+    ))
+    print("Current Wind Speed: {:.4f} {}".format(
+        result["current_v_wind"], result["current_v_wind_unit"]
+    ))
+    print("Optimal Launch Angle at Current Wind Speed: {:.4f} {}".format(
+        result["optimal_angle_at_current_wind"], result["optimal_angle_unit"]
+    ))
+    print("Is 30° currently optimal? {}".format(
+        result["is_30_degrees_optimal"]
+    ))
+2026-11-27 14:52:25,268 - INFO - 1. Reasoning...
+2026-11-27 14:52:25,632 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 14:52:25,978 - WARNING - [LLMRouter] gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}
+2026-11-27 14:52:29,162 - WARNING - [Fallback Active] Succeeded with groq:openai/gpt-oss-120b after failing: ["gemini:gemini-3.8-flash -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}", "gemini:gemini-3.5-flash-lite -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. ', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}]}}"]
+2026-11-27 14:52:29,163 - INFO - 2. Generating Code Class...
+2026-11-27 14:52:29,164 - INFO - Attempt : 1/3
+2026-11-27 14:52:47,366 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}
+2026-11-27 14:52:50,462 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}"]
+2026-11-27 14:52:50,464 - INFO - 3. Executing in Sandbox...
+2026-11-27 14:52:52,245 - INFO - Execution Successful!
+2026-11-27 14:52:52,246 - INFO - Output: Projectile Range Analysis Results:
+candidate_angle: 45.0 deg
+candidate_range: 54.2266 m
+optimal_angle: 47.56 deg
+optimal_range: 54.3619 m
+is_45_deg_optimal: False
+2026-11-27 14:52:52,247 - INFO - 4. Generating Report...
+2026-11-27 14:52:53,319 - WARNING - [LLMRouter] gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-27 14:52:56,680 - WARNING - [Fallback Active] Succeeded with gemini:gemini-3.5-flash-lite after failing: ["gemini:gemini-3.8-flash -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}"]
+2026-11-27 14:52:56,682 - DEBUG - Generated Code:
+import numpy as np
+import sympy as sp
+from scipy.optimize import minimize_scalar
+
+class Solver:
+    def __init__(
+        self,
+        launch_speed: float = 20.0,
+        launch_angle: float = 45.0,
+        wind_speed: float = 5.0,
+        launch_height: float = 0.0,
+        projectile_mass: float = 0.145,
+        drag_coefficient: float = 0.47,
+        cross_sectional_area: float = 0.005,
+        g: float = 9.81,
+        air_density: float = 1.225
+    ):
+        self.launch_speed = launch_speed
+        self.launch_angle = launch_angle
+        self.wind_speed = wind_speed
+        self.launch_height = launch_height
+        self.projectile_mass = projectile_mass
+        self.drag_coefficient = drag_coefficient
+        self.cross_sectional_area = cross_sectional_area
+        self.g = g
+        self.air_density = air_density
+
+    def _compute_range_for_angle(self, angle_deg: float) -> float:
+        theta = np.radians(angle_deg)
+        v0 = self.launch_speed
+        h0 = self.launch_height
+        m = self.projectile_mass
+        Cd = self.drag_coefficient
+        rho = self.air_density
+        A = self.cross_sectional_area
+        g = self.g
+        v_w = self.wind_speed
+
+        beta = (Cd * rho * A) / (2.0 * m)
+        dt = 0.001
+        
+        x = 0.0
+        y = h0
+        vx = v0 * np.cos(theta)
+        vy = v0 * np.sin(theta)
+        
+        t = 0.0
+        max_steps = 100000
+        for _ in range(max_steps):
+            if y < 0:
+                break
+            v = np.sqrt(vx**2 + vy**2)
+            dvx_dt = -beta * v * vx
+            dvy_dt = -g - beta * v * vy
+            
+            vx += dvx_dt * dt
+            vy += dvy_dt * dt
+            x += (vx + v_w) * dt
+            y += vy * dt
+            t += dt
+            
+            if y <= 0:
+                # Linear interpolation back to y=0
+                y_prev = y - vy * dt
+                if vy != 0:
+                    fraction = -y_prev / (y - y_prev)
+                    x_final = x - (vx + v_w) * dt + fraction * ((vx + v_w) * dt)
+                    return max(0.0, x_final)
+                break
+                
+        return max(0.0, x)
+
+    def _find_optimal_angle(self) -> float:
+        res = minimize_scalar(
+            lambda ang: -self._compute_range_for_angle(ang),
+            bounds=(0.1, 89.9),
+            method='bounded'
+        )
+        return float(res.x)
+
+    def solve(self) -> dict:
+        range_candidate = self._compute_range_for_angle(self.launch_angle)
+        optimal_angle = self._find_optimal_angle()
+        range_optimal = self._compute_range_for_angle(optimal_angle)
+        
+        is_optimal = np.isclose(self.launch_angle, optimal_angle, atol=0.5)
+        
+        return {
+            "candidate_angle": f"{self.launch_angle} deg",
+            "candidate_range": f"{range_candidate:.4f} m",
+            "optimal_angle": f"{optimal_angle:.2f} deg",
+            "optimal_range": f"{range_optimal:.4f} m",
+            "is_45_deg_optimal": is_optimal
+        }
+
+if __name__ == '__main__':
+    solver = Solver(
+        launch_speed=25.0,
+        launch_angle=45.0,
+        wind_speed=5.0,
+        launch_height=0.0,
+        projectile_mass=0.2,
+        drag_coefficient=0.47,
+        cross_sectional_area=0.01
+    )
+    result = solver.solve()
+    print("Projectile Range Analysis Results:")
+    for key, val in result.items():
+        print(f"{key}: {val}")

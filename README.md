@@ -107,7 +107,7 @@ OPENROUTER_API_KEY=sk-or-v1-YourActualOpenRouterKeyHere
 ### 4.4 Running the Web Ui Locally
 Clone the repo and run
 ```bash
-streamlit run UI\app.py
+streamlit run app.py
 ```
 And access it using 
  http://localhost:8501 
@@ -180,14 +180,14 @@ User Hypothesis
 - [ ] Add basic Uncertainty Quantification (UQ).
 
 ### Phase 3: The Epistemic Interface
-- [ ] Build a sleek web app using `Streamlit`.
+- [✅] Build a web app using `Streamlit`.
 - [ ] Finalize the parsing logic for the "Reality Boundary Report" separating Math vs. Reality.
 
 ---
 
 ## 🛠️ Tech Stack
-*   **AI / Orchestration**: Google Gemini 3.8-flash, Groq, LangChain/LlamaIndex (optional for routing).
-*   **Backend / Engine**: Python 3.10+, `numpy`, `scipy`, `sympy`.
+*   **AI / Orchestration**: Google Gemini 3.8-flash, Groq.
+*   **Backend / Engine**: Python.
 *   **Frontend**: `Streamlit`.
 
 ---
