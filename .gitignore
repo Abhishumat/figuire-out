@@ -1,7 +1,7 @@
 figout/
 .env
 .vscode/
-Logs/
+
 Old/
 ui-old/
 __pycache__/
