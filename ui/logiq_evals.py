@@ -1,7 +1,7 @@
 """LOGIQ eval runner.
 
-Run ``python evals.py`` for offline routing, schema, and AST-safety checks.
-Run ``python evals.py --live`` to also call Gemini with three small science/math cases.
+Run ``python logiq_evals.py`` for offline routing, schema, and AST-safety checks.
+Run ``python logiq_evals.py --live`` to also call Gemini with three small science/math cases.
 Live evals use GEMINI_API_KEY/GOOGLE_API_KEY and may use API quota.
 """
 
@@ -14,8 +14,8 @@ import sys
 from collections.abc import Callable
 from typing import Any
 
-from agent import route_task, solve_with_blueprint, validate_blueprint, validate_solution
-from graphing import build_expression_graph, validate_expression
+from logiq_agent import route_task, solve_with_blueprint, validate_blueprint, validate_solution
+from logiq_graphing import build_expression_graph, validate_expression
 
 
 def _expect_rejection(expression: str) -> None:

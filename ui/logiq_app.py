@@ -10,8 +10,8 @@ from uuid import uuid4
 
 import streamlit as st
 
-from agent import draft_blueprint, route_task, solve_with_blueprint
-from graphing import GRAPH_FUNCTIONS, build_expression_graph, build_graph_data
+from logiq_agent import draft_blueprint, route_task, solve_with_blueprint
+from logiq_graphing import GRAPH_FUNCTIONS, build_expression_graph, build_graph_data
 
 
 APP_DIR = Path(__file__).resolve().parent
