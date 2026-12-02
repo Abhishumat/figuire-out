@@ -3,7 +3,7 @@ figout/
 .vscode/
 
 Old/
-ui-old/
+
 __pycache__/
 Sandbox/__pycache__/
 Agent/__pycache__/

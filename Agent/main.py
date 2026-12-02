@@ -99,7 +99,7 @@ class Orchestrator:
             test_code = falsify_res.data
             run_artifact["falsification_code"] = test_code
 
-            syntax = self.sandbox.check_syntax(test_code)
+            syntax = self.sandbox.check_syntax(test_code,extra_allowed_modules={module_name})
             if not syntax["valid"]:
                 self.logger.warning(f"Falsifier Syntax Error: {syntax['error']}")
                 test_error = f"SyntaxError: {syntax['error']}"
