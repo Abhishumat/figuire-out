@@ -66,7 +66,7 @@ git checkout main            # end-of-week sync
 ### 4.2 Python dependencies
 
 ```powershell
-pip install google-genai openai psutil numpy sympy scipy streamlit dotenv 
+pip install google-genai openai ddgs psutil numpy sympy scipy streamlit dotenv 
 ```
 
 > **Note** It is ideal to create a virtual environment when installing dependencies

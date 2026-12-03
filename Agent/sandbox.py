@@ -11,7 +11,7 @@ class Sandbox:
     ALLOWED_MODULES = {
         "math", "cmath", "statistics", "random", "json", "decimal",
         "fractions", "typing", "dataclasses", "itertools", "functools",
-        "numpy", "scipy", "sympy",
+        "numpy", "scipy", "sympy","warning","copy"
     }
     FORBIDDEN_CALLS = {
         "eval", "exec", "compile", "__import__", "open", "input",
@@ -21,8 +21,9 @@ class Sandbox:
     FORBIDDEN_NAMES = {"__builtins__", "__import__", "__loader__", "__spec__"}
     ALLOWED_DUNDERS = {"__init__", "__call__"}
     
-    def __init__(self, timeout: int = 20):
+    def __init__(self, timeout: int = 25, max_memory_mb: int = 512):
         self.timeout = timeout
+        self.max_memory_bytes = max_memory_mb * 1024 * 1024
         self.timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 
     def check_syntax(self, code: str,extra_allowed_modules: set[str] | None = None) -> dict:

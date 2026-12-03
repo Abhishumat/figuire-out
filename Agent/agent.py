@@ -19,7 +19,7 @@ class Research_agent:
         "Parameterize the device's shape into geometric_parameters with realistic physical min_bound and max_bound so an optimizer can tune the geometry. If applicable in the problem."
         )
         
-        return self.llm.ask(f"{reasoner_system_prompt}\n\nUser Problem:\n{user_prompt}", schema=BlueprintSchema, code_only=False,use_search=True)
+        return self.llm.ask(f"{reasoner_system_prompt}\n\nUser Problem:\n{user_prompt}", schema=BlueprintSchema, code_only=False,use_search=True,tier="heavy")
     
     def coder(self, blueprint: BlueprintSchema,previous_code: str = None, error_message: str = None) -> LLMResponse:
         system_prompt = (
@@ -33,8 +33,8 @@ class Research_agent:
         "5. Include an `if __name__ == '__main__':` block at the bottom that calls the function and prints the result.\n"
         "6. The solve(self) -> dict[str, float] method MUST return a Python dictionary of floats containing the primary performance outputs (e.g., thrust_n, power_in_w, efficiency, thrust_to_power) AND any physical limit indicators (e.g., electric_field_v_m, peak_temp_k, wall_stress_pa) so downstream tests can check material limits.\n"
         "7. Ensure the code is safe to run, handling edge cases of physics.\n"
-        "8. Always prefer symbolic solutions using sympy over numerical approximations.\n"
-        "9. Ensure units are also displayed in the output for clarity.\n"
+        "8. You may use `sympy` internally to derive formulas, but `solve(self)` MUST evaluate and return pure Python `float(...)` values.\n"
+        "9. Encode units in dictionary keys (e.g., `thrust_n`, `power_w`, `peak_temp_k`), and print human-readable units ONLY inside `if __name__ == '__main__':`.\n"
         "10. If there is ambguitiy of some unknown variables, make sure you derrive a relationship between them and include it in the code."
         )
         if blueprint:
@@ -51,8 +51,8 @@ class Research_agent:
             final_prompt = system_prompt + fixing_prompt
         else:
             final_prompt = system_prompt
-
-        return self.llm.ask(final_prompt, code_only=True)
+        tier = "fast" if (previous_code and error_message) else "coding"
+        return self.llm.ask(final_prompt, code_only=True,tier=tier)
 
     def falsify(
         self,blueprint: BlueprintSchema,solver_code: str, module_name: str, previous_test_code: str = None, error_message: str = None,) -> LLMResponse:
@@ -80,13 +80,13 @@ class Research_agent:
         )
         if previous_test_code and error_message:
             prompt += f"\n\nFIX PREVIOUS TEST SCRIPT:\n{previous_test_code}\nERROR:\n{error_message}"
-        return self.llm.ask(prompt, code_only=True)
+        return self.llm.ask(prompt, code_only=True, tier="heavy")
     
     def generate_report(self, run_artifact: dict) -> LLMResponse:
         report_prompt = (
         "You are an Epistemic Scientific Reviewer. Review this experiment's history:\n"
         f"{json.dumps(run_artifact)}\n\n"
-        "Write a strict Markdown report with three sections:\n"
+        "Write a strict Markdown report with five sections:\n"
         "1.Theoretical Plausibility & Efficiency: What efficiency/thrust did the model achieve, and does it respect conservation laws & theoretical upper bounds?\n"
         "2.Material & Practical Feasibility: At required operating conditions, do temperatures, stresses, or electric fields stay within grounded material_limits—or what breaks first?\n"
         "3.Hidden Variables & Fragility: How much did 1st-order neglected factors (drag, heat, losses) erode the claimed performance, and which 3D/unmodeled effects couldn't be simulated?\n"
@@ -94,6 +94,6 @@ class Research_agent:
         "5.Empirical Lab Tests Required: Exact physical measurements needed before trusting the design.\n"
         )
 
-        return self.llm.ask(report_prompt)
+        return self.llm.ask(report_prompt,tier="fast")
 
        

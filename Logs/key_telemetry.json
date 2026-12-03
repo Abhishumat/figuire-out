@@ -1,0 +1,32 @@
+{
+  "gemini#1": {
+    "requests": 29,
+    "failures": 21,
+    "rate_limits_429": 6,
+    "input_tokens": 33975,
+    "output_tokens": 15315,
+    "total_latency_ms": 233607,
+    "last_model": "gemini:gemini-3.5-flash-lite",
+    "last_remaining_requests": null
+  },
+  "groq#1": {
+    "requests": 7,
+    "failures": 3,
+    "rate_limits_429": 3,
+    "input_tokens": 15766,
+    "output_tokens": 10058,
+    "total_latency_ms": 38892,
+    "last_model": "groq:openai/gpt-oss-120b",
+    "last_remaining_requests": "998"
+  },
+  "openrouter#1": {
+    "requests": 1,
+    "failures": 0,
+    "rate_limits_429": 0,
+    "input_tokens": 2677,
+    "output_tokens": 20004,
+    "total_latency_ms": 216136,
+    "last_model": "openrouter:openrouter/free",
+    "last_remaining_requests": null
+  }
+}

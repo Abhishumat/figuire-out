@@ -1,0 +1,13 @@
+{
+    "timestamp": "2026-12-03_22-55-02",
+    "prompt": "A 12 kg wheeled rover has a total motor torque of 6 Nm and wheel radius of 0.08 m. Can it climb a 25-degree dirt incline, and what wheel radius optimizes hill-climbing capability?",
+    "blueprint": null,
+    "code": null,
+    "execution_success": false,
+    "output": "System Error: 'LLMRouter' object has no attribute 'forced_model'",
+    "falsification_code": null,
+    "falsification_data": null,
+    "report": null,
+    "model_trace": [],
+    "stage_failed_at": "Reasoning"
+}

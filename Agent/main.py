@@ -4,6 +4,7 @@ import logging
 import os
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
+from Agent.schemas import BlueprintSchema
 
 from Agent.agent import Research_agent
 from Agent.llm import LLMResponse
@@ -31,10 +32,19 @@ class Orchestrator:
             self.logger.addHandler(file_handler)
             self.logger.addHandler(console_handler)
 
+    def _save_checkpoint(self, run_artifact: dict) -> None:
+        os.makedirs("History", exist_ok=True)
+        with open(run_artifact["history_file"], "w", encoding="utf-8") as f:
+            json.dump(run_artifact, f, indent=4)
+
     def _record_trace(self, run_artifact: dict, step_name: str, res: LLMResponse) -> None:
         run_artifact["model_trace"].append({
             "step": step_name,
             "model_used": res.model_used,
+            "key_used": res.key_used,
+            "latency_ms": res.latency_ms,
+            "tokens": {"in": res.input_tokens, "out": res.output_tokens, "total": res.total_tokens},
+            "rate_limit_remaining": res.rate_limit_remaining,
             "fallback_triggered": res.fallback_triggered,
             "failed_attempts": res.failed_attempts,
             "grounding_sources": res.sources,
@@ -47,8 +57,7 @@ class Orchestrator:
         initial_code: str | None = None,
         initial_error: str | None = None,
         max_attempts: int = 3,
-        step_prefix: str = "coder",
-    ) -> dict | None:
+        step_prefix: str = "coder",) -> dict | None:
         """Generates, syntax-checks, and executes Solver code with self-repair."""
         current_code = initial_code
         current_error = initial_error
@@ -127,77 +136,121 @@ class Orchestrator:
         self.logger.warning("Falsifier failed to produce valid JSON; continuing to report with baseline only.")
         return None
 
-    def solve(self, prompt: str) -> dict:
-        run_timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        run_artifact = {
-            "timestamp": run_timestamp,
-            "prompt": prompt,
-            "blueprint": None,
-            "code": None,
-            "execution_success": False,
-            "output": None,
-            "falsification_code": None,
-            "falsification_data": None,
-            "report": None,
-            "model_trace": [],
-            "stage_failed_at": None,
-        }
+    def solve(self, prompt: str = "", resume_file: str | None = None) -> dict:
+        if resume_file and os.path.exists(resume_file):
+            with open(resume_file, "r", encoding="utf-8") as f:
+                run_artifact = json.load(f)
+            prompt = run_artifact["prompt"]
+            run_artifact.setdefault("completed_stages", [])
+            self.logger.info(f"Resuming {resume_file} (completed: {run_artifact['completed_stages']})")
+        else:
+            run_timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+            run_artifact = {
+                "timestamp": run_timestamp,
+                "history_file": os.path.join("History", f"result_history_{run_timestamp}.json"),
+                "prompt": prompt,
+                "completed_stages": [],
+                "blueprint": None,
+                "code": None,
+                "solver_module": None,
+                "execution_success": False,
+                "output": None,
+                "falsification_code": None,
+                "falsification_data": None,
+                "report": None,
+                "model_trace": [],
+                "stage_failed_at": None,
+            }
+
+        completed = set(run_artifact["completed_stages"])
+
 
         try:
-            # 1. Reasoning Stage
-            self.logger.info("1. Reasoning (with Google Search Grounding)...")
-            run_artifact["stage_failed_at"] = "Reasoning"
-            reason_res = self.agent.reason(prompt)
-            self._record_trace(run_artifact, "reasoning", reason_res)
-            blueprint = reason_res.data
-            run_artifact["blueprint"] = blueprint.model_dump()
+            # --- STAGE 1: REASONING ---
+            if "reasoning" not in completed:
+                self.logger.info("1. Reasoning (with Web Search)...")
+                run_artifact["stage_failed_at"] = "Reasoning"
+                reason_res = self.agent.reason(prompt)
+                self._record_trace(run_artifact, "reasoning", reason_res)
+                blueprint = reason_res.data
+                run_artifact["blueprint"] = blueprint.model_dump()
+                run_artifact["completed_stages"].append("reasoning")
+                self._save_checkpoint(run_artifact)
+            else:
+                self.logger.info("1. Reasoning [Restored from checkpoint]")
+                blueprint = BlueprintSchema.model_validate(run_artifact["blueprint"])
 
             if not blueprint.is_valid_physics_problem:
                 run_artifact["output"] = "Agent determined this is not a valid physics problem."
                 run_artifact["stage_failed_at"] = "Invalid Problem"
                 return run_artifact
 
-            # 2 & 3. Build + Execute Baseline Solver
-            run_artifact["stage_failed_at"] = "Solver Generation / Execution"
-            solver_result = self._run_coder_loop(blueprint, run_artifact)
-            if not solver_result:
-                self.logger.error("Agent failed to build working Solver after 3 attempts.")
-                return run_artifact
+            # --- STAGE 2 & 3: SOLVER ---
+            if "solver" not in completed:
+                run_artifact["stage_failed_at"] = "Solver Generation / Execution"
+                solver_result = self._run_coder_loop(blueprint, run_artifact)
+                if not solver_result:
+                    self.logger.error("Agent failed to build working Solver after 3 attempts.")
+                    return run_artifact
+                run_artifact["solver_module"] = solver_result["module_name"]
+                run_artifact["completed_stages"].append("solver")
+                self._save_checkpoint(run_artifact)
+            else:
+                self.logger.info("2-3. Solver [Restored from checkpoint]")
+                module_name = run_artifact["solver_module"]
+                os.makedirs("Sandbox", exist_ok=True)
+                restored_path = os.path.join("Sandbox", f"{module_name}.py")
+                if not os.path.exists(restored_path) and run_artifact.get("code"):
+                    with open(restored_path, "w", encoding="utf-8") as f:
+                        f.write(run_artifact["code"])
+                solver_result = {"module_name": module_name, "success": True}
 
-            # 4. Falsifier + Verification Gate (1 repair round if physics invariants fail)
-            run_artifact["stage_failed_at"] = "Falsification"
-            falsify_data = self._run_falsifier_loop(
-                blueprint, run_artifact["code"], solver_result["module_name"], run_artifact
-            )
-
-            if falsify_data and not falsify_data.get("all_invariants_passed", True):
-                failed_checks = [
-                    c for c in falsify_data.get("invariant_checks", []) if not c.get("passed")
-                ]
-                self.logger.warning(f"Physics invariants failed: {failed_checks}. Sending back to Coder...")
-                repair_error = (
-                    "Solver ran without Python errors, but FAILED physical invariant checks:\n"
-                    f"{json.dumps(failed_checks, indent=2)}\nFix the equations/logic in Solver."
+            # --- STAGE 4: FALSIFICATION ---
+            if "falsification" not in completed:
+                run_artifact["stage_failed_at"] = "Falsification"
+                falsify_data = self._run_falsifier_loop(
+                    blueprint, run_artifact["code"], solver_result["module_name"], run_artifact
                 )
-                repaired_result = self._run_coder_loop(
-                    blueprint,
-                    run_artifact,
-                    initial_code=run_artifact["code"],
-                    initial_error=repair_error,
-                    max_attempts=2,
-                    step_prefix="coder_repair",
-                )
-                if repaired_result:
-                    self._run_falsifier_loop(
-                        blueprint, run_artifact["code"], repaired_result["module_name"], run_artifact, max_attempts=2
+                if falsify_data and not falsify_data.get("all_invariants_passed", True):
+                    failed_checks = [c for c in falsify_data.get("invariant_checks", []) if not c.get("passed")]
+                    self.logger.warning(f"Physics invariants failed: {failed_checks}. Sending back to Coder...")
+                    repair_error = f"FAILED physical invariant checks:\n{json.dumps(failed_checks, indent=2)}"
+                    repaired_result = self._run_coder_loop(
+                        blueprint, run_artifact,
+                        initial_code=run_artifact["code"], initial_error=repair_error,
+                        max_attempts=2, step_prefix="coder_repair",
                     )
+                    if repaired_result:
+                        run_artifact["solver_module"] = repaired_result["module_name"]
+                        run_artifact["falsification_data"] = None  
+                        self._run_falsifier_loop(
+                            blueprint, run_artifact["code"], repaired_result["module_name"], run_artifact, max_attempts=2
+                        )
+                run_artifact["completed_stages"].append("falsification")
+                self._save_checkpoint(run_artifact)
+            else:
+                self.logger.info("4. Falsification [Restored from checkpoint]")
 
-            # 5. Final Epistemic Report
-            self.logger.info("5. Generating Final Epistemic Report...")
-            run_artifact["stage_failed_at"] = "Report Generation"
-            report_res = self.agent.generate_report(run_artifact)
-            self._record_trace(run_artifact, "final_report", report_res)
-            run_artifact["report"] = report_res.data
+            # --- STAGE 5: REPORT ---
+            if "report" not in completed:
+                self.logger.info("5. Generating Final Epistemic Report...")
+                run_artifact["stage_failed_at"] = "Report Generation"
+                report_payload = {
+                    "prompt": run_artifact.get("prompt"),
+                    "blueprint": run_artifact.get("blueprint"),
+                    "baseline_output": run_artifact.get("output"),
+                    "falsification_data": run_artifact.get("falsification_data"),
+                    "sources": [
+                        url
+                        for step in run_artifact.get("model_trace", [])
+                        for url in step.get("grounding_sources", [])
+                    ],
+                }
+                report_res = self.agent.generate_report(report_payload)
+                self._record_trace(run_artifact, "final_report", report_res)
+                run_artifact["report"] = report_res.data
+                run_artifact["completed_stages"].append("report")
+
             run_artifact["stage_failed_at"] = None
             return run_artifact
 
@@ -208,15 +261,10 @@ class Orchestrator:
             return run_artifact
 
         finally:
-            os.makedirs("History", exist_ok=True)
-            log_file = os.path.join("History", f"result_history_{run_timestamp}.json")
-            with open(log_file, "w", encoding="utf-8") as f:
-                json.dump(run_artifact, f, indent=4)
-
-
-if __name__ == "__main__":
-    orchestrator = Orchestrator()  # None = uses default fallback chain!
-    user_prompt = "At what wind speed does a 30-degree launch angle stop being optimal?"
-    result = orchestrator.solve(user_prompt)
-    print("\n================ FINAL REPORT ================\n")
-    print(result.get("report") or result.get("output"))
+            self._save_checkpoint(run_artifact)
+# if __name__ == "__main__":
+#     orchestrator = Orchestrator()  # None = uses default fallback chain!
+#     user_prompt = "At what wind speed does a 30-degree launch angle stop being optimal?"
+#     result = orchestrator.solve(user_prompt)
+#     print("\n================ FINAL REPORT ================\n")
+#     print(result.get("report") or result.get("output"))
