@@ -1,31 +1,31 @@
 {
   "gemini#1": {
-    "requests": 30,
-    "failures": 22,
-    "rate_limits_429": 6,
-    "input_tokens": 33975,
-    "output_tokens": 15315,
-    "total_latency_ms": 234276,
-    "last_model": "gemini:gemini-4-hydrogen",
+    "requests": 58,
+    "failures": 48,
+    "rate_limits_429": 12,
+    "input_tokens": 42775,
+    "output_tokens": 19717,
+    "total_latency_ms": 554349,
+    "last_model": "gemini:gemini-3.5-flash-lite",
     "last_remaining_requests": null
   },
   "groq#1": {
-    "requests": 13,
-    "failures": 7,
-    "rate_limits_429": 3,
-    "input_tokens": 20344,
-    "output_tokens": 15436,
-    "total_latency_ms": 72910,
+    "requests": 22,
+    "failures": 12,
+    "rate_limits_429": 5,
+    "input_tokens": 27770,
+    "output_tokens": 24510,
+    "total_latency_ms": 117644,
     "last_model": "groq:openai/gpt-oss-120b",
-    "last_remaining_requests": "998"
+    "last_remaining_requests": "996"
   },
   "openrouter#1": {
-    "requests": 5,
-    "failures": 0,
+    "requests": 9,
+    "failures": 1,
     "rate_limits_429": 0,
-    "input_tokens": 30147,
-    "output_tokens": 67502,
-    "total_latency_ms": 769645,
+    "input_tokens": 41315,
+    "output_tokens": 105162,
+    "total_latency_ms": 2209151,
     "last_model": "openrouter:openrouter/free",
     "last_remaining_requests": null
   }

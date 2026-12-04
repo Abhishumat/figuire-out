@@ -6,7 +6,7 @@ class ResearchAgent:
     def __init__(self,model: str | None = None):
         self.llm = LLMRouter(model=model)
 
-    def reason(self, user_prompt:str) -> LLMResponse:
+    def reason(self, user_prompt:str, use_search: bool = True) -> LLMResponse:
         reasoner_system_prompt = (
         "You are an expert physicist and mathematician. The user will provide a problem. "
         "Your task is to create a 'Mathematical Blueprint'.\n"
@@ -15,11 +15,11 @@ class ResearchAgent:
         "3. Identify any hidden parameters or missing dimensions required to solve this.\n"
         "4. Recommend the specific Python libraries needed (e.g., sympy, scipy.integrate, numpy).\n"
         "Do not write any executable code. Output only the logical framework."
-        "Use Google Search whenever possible to retrieve real material_limits (melting point, dielectric breakdown, yield stress, resistivity) and theoretical_limits (conservation laws, Carnot/Betz/Child-Langmuir ceilings)."
+        "Verify real-world data to retrieve real material_limits (melting point, dielectric breakdown, yield stress, resistivity) and theoretical_limits (conservation laws, Carnot/Betz/Child-Langmuir ceilings)."
         "Parameterize the device's shape into geometric_parameters with realistic physical min_bound and max_bound so an optimizer can tune the geometry. If applicable in the problem."
         )
         
-        return self.llm.ask(f"{reasoner_system_prompt}\n\nUser Problem:\n{user_prompt}", schema=BlueprintSchema, code_only=False,use_search=True,tier="heavy")
+        return self.llm.ask(f"{reasoner_system_prompt}\n\nUser Problem:\n{user_prompt}", schema=BlueprintSchema, code_only=False,use_search=use_search,tier="heavy")
     
     def coder(self, blueprint: BlueprintSchema,previous_code: str = None, error_message: str = None) -> LLMResponse:
         system_prompt = (

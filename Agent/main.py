@@ -14,10 +14,28 @@ from Agent.sandbox import Sandbox
 class Orchestrator:
     """Ties the Reasoner, Coder, Sandbox, Falsifier, and Reviewer together."""
 
-    def __init__(self, model_name: str | None = None):
+    def __init__(self, model_name: str | None = None, config: dict | None = None):
+        cfg = config or {}
+        self.cfg = {
+            "sandbox_timeout": cfg.get("sandbox_timeout", 25),
+            "sandbox_memory_mb": cfg.get("sandbox_memory_mb", 512),
+            "sandbox_keep_files": cfg.get("sandbox_keep_files", 20),
+            "max_coder_attempts": cfg.get("max_coder_attempts", 3),
+            "max_falsifier_attempts": cfg.get("max_falsifier_attempts", 3),
+            "enable_falsifier": cfg.get("enable_falsifier", True),
+            "enable_repair_gate": cfg.get("enable_repair_gate", True),
+            "use_search": cfg.get("use_search", True),
+        }
         self.agent = ResearchAgent(model_name)
-        self.sandbox = Sandbox(timeout=25)  # 25s gives scipy.optimize plenty of time
-
+        if tier_overrides := cfg.get("tier_overrides"):
+            self.agent.llm.tier_config.update({
+                t: {**self.agent.llm.tier_config.get(t, {}), **v}
+                for t, v in tier_overrides.items()
+            })
+        self.sandbox = Sandbox(
+            timeout=self.cfg["sandbox_timeout"],
+            max_memory_mb=self.cfg["sandbox_memory_mb"],
+        )
         os.makedirs("Logs", exist_ok=True)
         self.logger = logging.getLogger("FigureOutLogger")
         if not self.logger.handlers:
@@ -163,13 +181,12 @@ class Orchestrator:
 
         completed = set(run_artifact["completed_stages"])
 
-
         try:
             # --- STAGE 1: REASONING ---
             if "reasoning" not in completed:
                 self.logger.info("1. Reasoning (with Web Search)...")
                 run_artifact["stage_failed_at"] = "Reasoning"
-                reason_res = self.agent.reason(prompt)
+                reason_res = self.agent.reason(prompt, use_search=self.cfg["use_search"])
                 self._record_trace(run_artifact, "reasoning", reason_res)
                 blueprint = reason_res.data
                 run_artifact["blueprint"] = blueprint.model_dump()
@@ -187,9 +204,9 @@ class Orchestrator:
             # --- STAGE 2 & 3: SOLVER ---
             if "solver" not in completed:
                 run_artifact["stage_failed_at"] = "Solver Generation / Execution"
-                solver_result = self._run_coder_loop(blueprint, run_artifact)
+                solver_result = self._run_coder_loop(blueprint, run_artifact,max_attempts=self.cfg["max_coder_attempts"], step_prefix="coder")
                 if not solver_result:
-                    self.logger.error("Agent failed to build working Solver after 3 attempts.")
+                    self.logger.error("Agent failed to build working Solver after several attempts.")
                     return run_artifact
                 run_artifact["solver_module"] = solver_result["module_name"]
                 run_artifact["completed_stages"].append("solver")
@@ -205,28 +222,34 @@ class Orchestrator:
                 solver_result = {"module_name": module_name, "success": True}
 
             # --- STAGE 4: FALSIFICATION ---
-            if "falsification" not in completed:
+            if "falsification" not in completed and self.cfg["enable_falsifier"]:
                 run_artifact["stage_failed_at"] = "Falsification"
                 falsify_data = self._run_falsifier_loop(
-                    blueprint, run_artifact["code"], solver_result["module_name"], run_artifact
+                    blueprint,
+                    run_artifact["code"],
+                    solver_result["module_name"],
+                    run_artifact,
+                    max_attempts=self.cfg["max_falsifier_attempts"],
                 )
-                if falsify_data and not falsify_data.get("all_invariants_passed", True):
+                if falsify_data and self.cfg["enable_repair_gate"] and not falsify_data.get("all_invariants_passed", True):
                     failed_checks = [c for c in falsify_data.get("invariant_checks", []) if not c.get("passed")]
                     self.logger.warning(f"Physics invariants failed: {failed_checks}. Sending back to Coder...")
                     repair_error = f"FAILED physical invariant checks:\n{json.dumps(failed_checks, indent=2)}"
                     repaired_result = self._run_coder_loop(
                         blueprint, run_artifact,
                         initial_code=run_artifact["code"], initial_error=repair_error,
-                        max_attempts=2, step_prefix="coder_repair",
+                        max_attempts=self.cfg["max_coder_attempts"], step_prefix="coder_repair",
                     )
                     if repaired_result:
                         run_artifact["solver_module"] = repaired_result["module_name"]
                         run_artifact["falsification_data"] = None  
                         self._run_falsifier_loop(
-                            blueprint, run_artifact["code"], repaired_result["module_name"], run_artifact, max_attempts=2
+                            blueprint, run_artifact["code"], repaired_result["module_name"], run_artifact, max_attempts=self.cfg["max_falsifier_attempts"]
                         )
                 run_artifact["completed_stages"].append("falsification")
                 self._save_checkpoint(run_artifact)
+            elif not self.cfg["enable_falsifier"]:
+                self.logger.info("4. Falsification skipped (disabled in settings).")
             else:
                 self.logger.info("4. Falsification [Restored from checkpoint]")
 

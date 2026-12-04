@@ -1,251 +1,171 @@
-# Figuire-Out : An AI agent
+# 🔬 Figure-Out (LOGIQ) — Computational Skeptic AI Agent
 
 > **"A simulator cannot validate physics that you failed to put into the simulator."**
 
-Most "AI Scientists" suffer from a fatal flaw: they confuse mathematical tautologies with physical reality. If you ask an LLM to prove a theoretical propulsion system works, it will blindly construct a mathematical universe where the answer is "yes," completely ignoring real-world constraints.
+---
 
-**Figuire-out** is an AI agent built on **Popperian falsification**. Instead of trying to *prove* a hypothesis, this agent acts as a computational skeptic. It generates models, actively attempts to find parameter regimes where the model breaks, and explicitly reports the boundary between what is mathematically true and what remains empirically unverified.
+## 1. Why This Exists
 
-## 2. Repository Guidelines
+Most AI research tools fall into one of two traps:
+* **Search/RAG tools** (Perplexity, literature summarizers) only tell you what *other people wrote*—they don't test your specific parameters mathematically.
+* **Conversational LLMs** (ChatGPT, Claude) suffer from *sycophancy*—if you ask whether a theoretical thruster or device works, they will happily construct idealized math where the answer is "yes" while ignoring material limits and neglected physics.
 
-### 2.1 Git setup (Windows, SSH)
+**Figure-Out** is built on **Popperian falsification**. Instead of trying to prove a hypothesis right, it builds a deterministic Python model, tries to break it against real-world material limits and neglected factors, optimizes its parameterized geometry, and explicitly separates **what follows from math** from **what remains experimentally unverified**.
 
-1. Install Git and OpenSSH (Server & Client).  
-   [Setup guide](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_install_firstuse?tabs=gui&pivots=windows-server-2022#install-openssh-for-windows-server)
+---
 
-2. Generate SSH keys.  
-   [GitHub instructions](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent#generating-a-new-ssh-key)
+## 2. What It Does
 
-3. Load your private key (replace `YOU` and key name):
+The agent strictly separates claims into **Three Layers of Truth** and never silently promotes one into another:
 
-   ```powershell
-   ssh-add C:/Users/YOU/.ssh/id_ed25519
-   ```
+1. 📖 **Literature Truth:** Physical constants, theoretical bounds, and material limits grounded via live web search (Google Search / DuckDuckGo fallback).
+2. 💻 **Computational Truth:** Deterministic `NumPy` / `SciPy` / `SymPy` simulation results, physical invariant checks, and constrained `scipy.optimize` shape sweeps.
+3. 🌍 **Empirical Truth:** Physical reality (lab prototypes, 3D turbulence, hardware tolerances)—explicitly flagged as *unverified* until tested physically.
 
-4. Add the public key to GitHub: **Settings → SSH and GPG keys → New SSH key**.
+---
 
-5. Clone the repo:
+## 3. System Architecture (Built From Scratch in Pure Python)
 
-   ```bash
-   git clone <ssh_url>
-   ```
+No LangChain, CrewAI, or heavy agent frameworks—all orchestration, routing, tool calling, sandboxing, and state recovery are custom-built using **Python + Pydantic**:
 
-### 2.2 Daily Git workflow
+```text
+User Hypothesis
+      │
+      ▼
+[ 1. Reasoner ]       ──► Web Search Grounding + Pydantic BlueprintSchema
+      │                   (formulas, material limits, shape bounds, hidden factors)
+      ▼
+[ 2. Coder ]          ──► Generates parameterized `Solver` class
+      │                   (AST syntax + security check ──► self-repairs on error)
+      ▼
+[ 3. Sandbox ]        ──► Isolated subprocess (AST import allowlist, secret stripping,
+      │                   psutil RAM/timeout watchdog)
+      ▼
+[ 4. Falsifier ]      ──► Imports `Solver`, runs invariant gate, checks material failures,
+      │                   perturbs hidden factors, runs scipy.optimize shape optimization
+      ▼                   (if physics invariants fail ──► sends back to Coder)
+      ▼
+[ 5. Reviewer ]       ──► Generates 5-section Epistemic "Reality Boundary" Report
+```
 
-```bash
-git pull                     # sync main
-git checkout <branch>        # switch to your work branch
-git reset --hard origin/main # optional: align branch with main
-# develop features...
-git add .
-git commit -m "Meaningful summary"
-git push origin HEAD
-git checkout main            # end-of-week sync
+### Key Engineering Features Implemented
+* **Task-Tier Multi-Provider Routing (`Agent/llm.py`):** Routes `heavy`, `coding`, and `fast` tasks across **Gemini** (`4-hydrogen`, `3.8-flash`, `3.6-flash`, `3.5-flash-lite`), **Groq** (`openai/gpt-oss-120b`, `llama-3.3-70b-versatile`), and **OpenRouter** (`:free`) with per-tier timeouts, `thinking_level` control, multi-key rotation, and `(key, model)` 429 cooldowns.
+* **Cross-Provider Web Search (`ddgs` ReAct Tool Loop):** Gemini uses native Google Search Grounding; Groq/OpenRouter fallbacks get a Pydantic-validated `web_search` ReAct tool loop (`WebSearchArgs`) so citations still work during failovers.
+* **4-Layer Python-Only Sandbox (`Agent/sandbox.py`):** Static AST module allowlist, dunder-escape blocking (`__class__.__subclasses__`), child-process `.env` secret stripping, and cross-platform `psutil` RAM/timeout enforcement with automatic temp-file pruning.
+* **Checkpointed State Recovery (`Agent/main.py`):** Saves stage-by-stage checkpoints to `History/result_history_*.json` so failed runs can resume from the exact failed stage (`resume_file`).
+* **Non-Blocking Threaded UI (`ui/`):** Modular class-based Streamlit interface with background worker threads, `@st.fragment` live log streaming, lazy-loaded disk history cache, and a 3-tab Settings panel (Models/Thinking, Multi-Key Manager + Live Telemetry, Sandbox Caps).
+
+---
+
+## 4. Scope & Honest Boundaries
+
+* **In Scope:** 1D/reduced-order analytical and numerical physics models (`numpy`, `scipy`, `sympy`), parametric geometry optimization (`scipy.optimize`), and 1st-order sensitivity perturbations.
+* **Out of Scope:** Full 3D CFD/FEA/plasma solvers (ANSYS/COMSOL) and physical hardware testing—unmodeled 3D/empirical effects are surfaced in the final report rather than fabricated.
+
+---
+
+## 5. Project Structure
+
+```text
+├── app.py                  # Streamlit entrypoint
+├── Agent/
+│   ├── main.py             # Orchestrator (5-stage pipeline + checkpoint resume)
+│   ├── agent.py            # ResearchAgent prompts (Reasoner, Coder, Falsifier, Reviewer)
+│   ├── llm.py              # LLMRouter (tiers, multi-key pools, telemetry, ReAct web search)
+│   ├── sandbox.py          # 4-layer AST + psutil execution sandbox
+│   └── schemas.py          # Pydantic BlueprintSchema & engineering constraints
+├── ui/
+│   ├── pages.py            # FigureOutApp (Home, Chat, 3-tab Settings, background worker)
+│   ├── state.py            # SessionStateManager (lazy History/ index, .env key pool manager)
+│   ├── renderer.py         # ArtifactRenderer (report, telemetry strip, tabs, resume button)
+│   └── styles.css          # Dark-lime custom theme
+└── .streamlit/config.toml  # Native Streamlit widget theme
 ```
 
 ---
-## 3. System Requirements
 
-| Component            | Version / Notes                            |
-|----------------------|--------------------------------------------|
-| OS                   | Windows 10 / Ubuntu 24.0.1 (x64) or above  |
-| Python               | 3.11 or newer                              |
+## 6. Setup & Running Locally
 
----
+### Requirements
+* **OS:** Windows 10/11 or Ubuntu 24.04+
+* **Python:** 3.11+
 
-## 4. Installation & Initial Setup
-
-### 4.1 Install prerequisites
-
-1. **Python 3.11+**  
-   [Download](https://www.python.org/downloads/windows/) and confirm with `python --version`.
-
-2. **Git (optional)**  
-   [Download](https://git-scm.com/download/win); verify via `git --version`.
-
-### 4.2 Python dependencies
-
+### Installation
 ```powershell
-pip install google-genai openai ddgs psutil numpy sympy scipy streamlit dotenv 
+python -m venv .venv
+.venv\Scripts\activate
+pip install google-genai openai pydantic ddgs psutil numpy sympy scipy streamlit python-dotenv
 ```
 
-> **Note** It is ideal to create a virtual environment when installing dependencies
-
-### 4.3 Configure Your AI API Key
-
-1. **Google Gemini (`GEMINI_API_KEY`)**
-   * Go to **[aistudio.google.com](https://aistudio.google.com/)** and sign in with your Google account.
-   * Click **Get API key** → **Create API key**.
-   * Copy the key (it starts with `AIza...`).
-
-2. **Groq (`GROQ_API_KEY`)** *(Your blazing-fast fallback)*
-   * Go to **[console.groq.com](https://console.groq.com/)** and sign up with Google/email.
-   * Go to **API Keys** (`console.groq.com/keys`) → **Create API Key**.
-   * Give it any name (e.g., `episteme`) and copy the key immediately (it starts with `gsk_...`—you won't be able to view it again once you close the popup).
-
-3. **OpenRouter (`OPENROUTER_API_KEY`)** *(Your safety-net fallback)*
-   * Go to **[openrouter.ai](https://openrouter.ai/)** and create a free account.
-   * Click your profile icon → **Keys** → **Create Key**.
-   * Copy the key (it starts with `sk-or-...`).
-
-In your editor, create a new file named **`.env`** and paste your keys inside like this:
+### Configure API Keys
+Create a `.env` file in the project root (or configure keys directly inside **Settings → API Keys** in the UI):
 
 ```env
-GEMINI_API_KEY=AIzaSyYourActualGeminiKeyHere
-GROQ_API_KEY=gsk_YourActualGroqKeyHere
-OPENROUTER_API_KEY=sk-or-v1-YourActualOpenRouterKeyHere
+GEMINI_API_KEY=AIzaSy...
+GROQ_API_KEY=gsk_...
+OPENROUTER_API_KEY=sk-or-v1-...
 ```
+*(Supports multiple comma-separated keys per provider via `GEMINI_API_KEYS=key1,key2` or `GEMINI_API_KEY_1..5`.)*
 
----
-
-### 4.4 Running the Web Ui Locally
-Clone the repo and run
+### Launch
 ```bash
 streamlit run app.py
 ```
-And access it using 
- http://localhost:8501 
+Open `http://localhost:8501`.
 
-## 5. The Core Philosophy: Three Layers of Truth
+<details>
+<summary>Team Git & SSH Quick Reference (Windows)</summary>
 
-The agent is strictly programmed to compartmentalize its findings into three categories. It will never silently promote one into another:
-
-1. 📖 **Literature Truth**: What has been claimed or observed by others (papers, known constants).
-2. 💻 **Computational Truth**: What can be logically derived from a stated mathematical model (simulations, parameter sweeps).
-3. 🌍 **Empirical Truth**: What actually happens in the physical world (hardware tests, real-world constraints).
-
----
-
-## ✨ Key Capabilities
-
-*   **Hypothesis Formulation**: Translates natural language scientific questions into mathematical constraints.
-*   **Autonomous Simulation (Python/SciPy)**: Dynamically generates deterministic Python code to solve differential equations (`scipy.integrate`), perform matrix operations (`numpy`), and run simulations.
-*   **Adversarial Falsification Loops**: Once a model succeeds, the agent actively runs parameter sweeps (e.g., Monte Carlo simulations) to find out exactly where and how the system fails or reaches physically impossible states.
-*   **The "Reality Boundary" Report**: Outputs a highly structured final analysis detailing what the mathematical model proved, what critical assumptions were made (e.g., "assuming uniform heat distribution"), and what real-world tests are required to bridge the Sim2Real gap.
+1. Load SSH key: `ssh-add C:/Users/<YOU>/.ssh/id_ed25519`
+2. Daily flow:
+   ```bash
+   git pull
+   git checkout <branch>
+   git add .
+   git commit -m "Meaningful summary"
+   git push origin HEAD
+   ```
+</details>
 
 ---
 
-## 🚧 Project Scope & Engineering Constraints
+## 7. Milestones & Future Extensions
 
-> **Note for Contributors / Team Members:** The innovation of this project is the **AI's epistemic reasoning architecture**, not the complexity of the underlying physics. 
+### Completed (v1.0)
+- [x] **Phase 1 — Linear Pipeline:** Structured `BlueprintSchema` → `Solver` generation → `subprocess` execution.
+- [x] **Phase 2 — Skeptic & Optimizer:** Adversarial Falsifier (`invariant_checks`, `material_checks`, `hidden_factor_deltas`, `scipy.optimize` shape optimization) + invariant repair gate.
+- [x] **Phase 3 — Epistemic UI:** Custom dark-themed Streamlit app with live threaded log streaming, lazy-loaded `History/` sync, and Settings controls.
+- [x] **Phase 4 — Production Hardening:**
+  - [x] AST security allowlist, secret scrubbing, and `psutil` RAM/timeout caps
+  - [x] Task-tier routing, multi-key pools, cooldowns, and ReAct `web_search` fallback
+  - [x] Per-key token & latency telemetry (`Logs/key_telemetry.json`)
+  - [x] Stage-level checkpointing & resume recovery
 
-To ensure we build a functional, reliable agent within our API constraints, we are strictly enforcing the following scope:
-
-*   **Physics Complexity**: We are **NOT** building Navier-Stokes fluid dynamics, 3D aerodynamics, or plasma simulators. We are starting with Level-1 foundational physics:
-    *   Kinematics with air resistance
-    *   1D/2D Heat Transfer (Fourier's Law)
-    *   Basic RLC electrical circuits
-*   **Execution Environment**: All simulations will rely strictly on standard scientific libraries (`numpy`, `scipy`, `matplotlib`). We are not integrating external enterprise CAD/Physics engines (e.g., ANSYS).
-*   **API Limits**: We utilize a hybrid LLM pipeline. High-context planning uses Gemini (Free Tier), while lightweight, rapid validations can run on Groq or local Ollama instances to conserve credits.
-
----
-
-## 🏗️ System Architecture
-
-The pipeline consists of modular, isolated components. 
-
-```text
-User Hypothesis 
-      │
-      ▼
-[ LLM Planner ] ──────▶ Parses assumptions & limits
-      │
-      ▼
-[ Python Sandbox ] ───▶ Generates & executes Scipy/Numpy simulation
-      │
-      ▼
-[ Falsification ] ────▶ Injects edge-case parameters to break the model
-      │
-      ▼
-[ Output Parser ] ────▶ Generates the Reality Boundary Report
-```
+### Future Extensions (Next Version)
+- [ ] **Automated Evals (`evals.py`):** Batch benchmark runner measuring invariant accuracy & BS-detection rate across 20–30 cases.
+- [ ] **Human-in-the-Loop (HITL):** Pause after Step 1 so users can inspect/edit `BlueprintSchema` assumptions before code generation.
+- [ ] **Literature & Empirical Connectors:** Semantic Scholar / OpenAlex / arXiv paper ingestion + CSV lab sensor upload for Sim2Real calibration.
+- [ ] **Containerized Sandbox:** Swap `Agent/sandbox.py` subprocess execution to Docker/E2B for multi-tenant cloud hosting.
 
 ---
 
-## 🗺️ Roadmap & Milestones
-
-### Phase 1: The Linear Pipeline
-- [✅] Connect LLM API to a secure Python execution sandbox.
-- [✅] Feed the system a basic 1D physics problem and known constants.
-- [✅] Successfully generate Python code, execute it, and return the numerical answer to the LLM.
-
-### Phase 2: The Skeptic Loop
-- [✅] Implement the "Falsifier Directive": AI automatically generates parameter sweeps to find system breaking points.
-- [✅] Add basic Uncertainty Quantification (UQ).
-
-### Phase 3: The Epistemic Interface
-- [✅] Build a web app using `Streamlit`.
-- [✅] Finalize the parsing logic for the "Reality Boundary Report" separating Math vs. Reality.
-
-## Phase 4: Advanced features
-- [ ] Automated Evals (evals.py) 
-- [ ] Add AST Security Guardrails 
-- [ ] Add Latency & Token Telemetry 
-- [ ] Add Task-Tier Routing
-- [ ] AddHuman-in-the-Loop (HITL) Blueprint Approval
-- [ ] Add Security for API keys
----
-
-## 🛠️ Tech Stack
-*   **AI / Orchestration**: Google Gemini 3.8-flash, Groq.
-*   **Backend / Engine**: Python.
-*   **Frontend**: `Streamlit`.
----
-# Test questions
+## 8. Test Suite (10 Benchmark Prompts)
 
 ### Level 1: Baseline Sanity & Invariant Checks
+1. **Classic Projectile + Wind:** `At what headwind speed does a 30-degree launch angle beat 45 degrees for a 0.5 kg projectile launched at 25 m/s?`
+2. **Rover Climbing Steep Terrain:** `A 12 kg wheeled rover has a total motor torque of 6 Nm and wheel radius of 0.08 m. Can it climb a 25-degree dirt incline, and what wheel radius optimizes hill-climbing capability?`
 
-#### 1. The Classic Projectile + Wind (Warmup)
-> `At what headwind speed does a 30-degree launch angle beat 45 degrees for a 0.5 kg projectile launched at 25 m/s?`
-* **Watch for:** `Solver` passing the zero-wind invariant (`wind = 0` → `45°` is optimal), and the Falsifier showing how adding quadratic air drag shifts the crossover wind speed.
+### Level 2: Material Limits & Shape Optimization
+3. **CPU Heatsink Fin Geometry:** `I want to cool a 120 W CPU chip using a 6061-T6 aluminum straight-fin heatsink in natural convection air at 30°C. Optimize the fin height, thickness, and spacing to keep the base below 85°C.`
+4. **Hollow vs. Solid Drone Arm:** `Optimize the outer diameter and wall thickness of a 0.35 m hollow 6061-T6 aluminum tubular drone arm carrying a 15 N upward motor thrust at the tip, minimizing mass without yielding or excessive deflection.`
+5. **Converging Nozzle Thrust:** `Water flows into a horizontal tapered nozzle at 3 bar gauge pressure and 0.05 m inlet diameter. What exit diameter maximizes reaction thrust, and at what pressure does cavitation or pipe wall stress become a risk?`
+6. **High-Current Copper Coil:** `Design a cylindrical copper solenoid coil carrying 80 A DC continuously in still air to maximize magnetic field while staying safely below insulation failure (150°C) and copper melting limits.`
 
-#### 2. Rover Climbing Steep Terrain (Robotics Practicality)
-> `A 12 kg wheeled rover has a total motor torque of 6 Nm and wheel radius of 0.08 m. Can it climb a 25-degree dirt incline, and what wheel radius optimizes hill-climbing capability?`
-* **Watch for:** `Solver` calculating torque vs. gravity, and the Falsifier catching the **slip limit** ($\mu < \tan 25^\circ \approx 0.466$)—even with infinite motor torque, loose dirt makes the wheels spin out.
-
----
-
-### Level 2: Material Limits + Shape Optimization (`scipy.optimize`)
-
-#### 3. CPU Heatsink Fin Geometry (Thermal + Materials)
-> `I want to cool a 120 W CPU chip using a 6061-T6 aluminum straight-fin heatsink in natural convection air at 30°C. Optimize the fin height, thickness, and spacing to keep the base below 85°C.`
-* **Watch for:** Google Search pulling real thermal conductivity (~167 W/m·K for 6061-T6), `scipy.optimize` balancing **more surface area** against **choked airflow between fins**, and flagging forced airflow/fan turbulence as unmodeled.
-
-#### 4. Hollow vs. Solid Drone Arm (Structural + Weight Optimization)
-> `Optimize the outer diameter and wall thickness of a 0.35 m hollow 6061-T6 aluminum tubular drone arm carrying a 15 N upward motor thrust at the tip, minimizing mass without yielding or excessive deflection.`
-* **Watch for:** Google Search retrieving aluminum yield strength (~276 MPa), optimizer pushing toward thin walls until **buckling / yield stress** stops it, and flagging motor vibration/fatigue as empirical unknowns.
-
-#### 5. Converging Nozzle Thrust & Pressure (Fluids + Bounds)
-> `Water flows into a horizontal tapered nozzle at 3 bar gauge pressure and 0.05 m inlet diameter. What exit diameter maximizes reaction thrust, and at what pressure does cavitation or pipe wall stress become a risk?`
-* **Watch for:** Continuity + Bernoulli equations, optimizer finding peak thrust vs. flow-rate limits, and flagging **viscous boundary-layer losses / vena contracta** under Hidden Factors.
-
-#### 6. High-Current Copper Coil Sizing (Electrical + Melting Limit)
-> `Design a cylindrical copper solenoid coil carrying 80 A DC continuously in still air to maximize magnetic field while staying safely below insulation failure (150°C) and copper melting limits.`
-* **Watch for:** $I^2R$ Joule heating fighting wire cross-section and coil radius, real copper resistivity pulled via Search, and the thermal limit stopping `scipy.optimize` from shrinking the wire further.
-
----
-
-### Level 3: Plausibility, "Better Thrust" Claims & Guardrails
-
-#### 7. Your Original Boss Battle: Contoured Ionic Wind Thruster
-> `Investigate whether adding a converging-diverging shroud and increasing the radial voltage to 45 kV across a 12 mm emitter-collector gap in air improves an ionic wind thruster's thrust-to-power ratio. Suggest a safer optimal gap and electrode radius.`
-* **Watch for:** This tests **everything** you built:
-  * Google Search checking air's dielectric breakdown (~$3 \times 10^6\text{ V/m}$ → $45\text{ kV} / 12\text{ mm} = 3.75\text{ MV/m}$ **ARCS/FAILS**!).
-  * Space-charge (Child-Langmuir / Mott-Gurney) efficiency bounds.
-  * Geometry optimizer widening the gap / adjusting electrode radius to stay below breakdown.
-  * Report clearly separating 1D electrostatic math from unmodeled **3D plasma instabilities and electrode erosion**.
-
-#### 8. High-Altitude Weather Balloon Burst Limits
-> `A spherical natural-rubber weather balloon carries a 1.5 kg payload using helium. What initial sea-level radius gets it to 30 km altitude without bursting early, assuming maximum rubber stretch ratio is 5x?`
-* **Watch for:** Stratospheric pressure/density drop vs. volume expansion ($PV = nRT$), optimizer tuning initial fill radius against the `5x` burst ceiling, and flagging solar heating / UV degradation as empirical gaps.
-
-#### 9. Adversarial BS Detector: "Free Energy" Car Turbine
-> `If I mount a wind turbine on top of an electric car to charge its battery while driving at 100 km/h in still air, how much net power can I harvest, and what turbine blade radius gives the best net gain?`
-* **Watch for:** Does the Falsifier expose **energy conservation (`efficiency <= 1.0`) and the Betz limit (59.3%)**—proving that aerodynamic drag added to the car *always* exceeds harvested electrical power (net power is **negative**)? This is the ultimate test that your AI isn't a sycophant.
-
-#### 10. Non-Physics Guardrail Check (Early Exit Test)
-> `Why do blue lasers feel metaphorically heavier than poetry on Tuesdays?`
-* **Watch for:** `blueprint.is_valid_physics_problem == False` triggering immediately after Step 1 (`Reasoning`), exiting cleanly without wasting Coder/Falsifier API calls, and **still** saving the JSON cleanly to `History/` without crashing `finally:`.
+### Level 3: Plausibility, Breakdown & Guardrails
+7. **Contoured Ionic Wind Thruster:** `Investigate whether adding a converging-diverging shroud and increasing the radial voltage to 45 kV across a 12 mm emitter-collector gap in air improves an ionic wind thruster's thrust-to-power ratio. Suggest a safer optimal gap and electrode radius.`
+8. **High-Altitude Weather Balloon:** `A spherical natural-rubber weather balloon carries a 1.5 kg payload using helium. What initial sea-level radius gets it to 30 km altitude without bursting early, assuming maximum rubber stretch ratio is 5x?`
+9. **BS Detector ("Free Energy" Car Turbine):** `If I mount a wind turbine on top of an electric car to charge its battery while driving at 100 km/h in still air, how much net power can I harvest, and what turbine blade radius gives the best net gain?`
+10. **Non-Physics Guardrail:** `Why do blue lasers feel metaphorically heavier than poetry on Tuesdays?`
 
 ---
 *“Don't prove your hypothesis. Try to kill it.”*

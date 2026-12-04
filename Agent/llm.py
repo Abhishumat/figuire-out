@@ -1,8 +1,9 @@
 # Agent/llm.py
 import json
 import logging
-import os
-import time
+import os,time
+import threading
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List
@@ -14,6 +15,10 @@ from google import genai
 from google.genai import types
 from openai import OpenAI
 
+
+
+
+_TELEMETRY_LOCK = threading.Lock()
 load_dotenv()
 logger = logging.getLogger("FigureOutLogger")
 
@@ -86,23 +91,35 @@ class LLMRouter:
     }
 
     TIER_CONFIG = {
-    "heavy":  {"timeout": 50, "thinking": "high"},
-    "coding": {"timeout": 35, "thinking": "medium"},
-    "fast":   {"timeout": 15, "thinking": "low"},
+        "heavy":  {"timeout": 50, "thinking": "high"},
+        "coding": {"timeout": 35, "thinking": "medium"},
+        "fast":   {"timeout": 15, "thinking": "low"},
     }
-    
-    def __init__(self, model: str | None = None, timeout: int = 35, telemetry_path: str = "Logs/key_telemetry.json"):
+    SHARED_COOLDOWNS: Dict[tuple[str, str], float] = {}
+
+    def __init__(
+        self,
+        model: str | None = None,
+        timeout: int = 35,
+        telemetry_path: str = "Logs/key_telemetry.json",
+        tier_overrides: dict | None = None,
+    ):
         self.forced_model = model
         self.timeout = timeout
         self.telemetry_path = Path(telemetry_path)
+        self.tier_config = {k: v.copy() for k, v in self.TIER_CONFIG.items()}
+        if tier_overrides:
+            for t, vals in tier_overrides.items():
+                if t in self.tier_config:
+                    self.tier_config[t].update(vals)
 
-        # Pool of clients per provider: {"gemini": [{"label": "gemini#1", "client": ...}], ...}
         self.pools: Dict[str, List[Dict[str, Any]]] = {"gemini": [], "groq": [], "openrouter": []}
         self._init_pools()
+        self.cooldowns = self.SHARED_COOLDOWNS
+        with _TELEMETRY_LOCK:
+            self.stats: Dict[str, Dict[str, Any]] = self._load_telemetry()
 
-        # Cooldowns keyed by (key_label, model_id) -> unix timestamp when healthy again
-        self.cooldowns: Dict[tuple[str, str], float] = {}
-        self.stats: Dict[str, Dict[str, Any]] = self._load_telemetry()
+        
 
     @staticmethod
     def _load_keys(prefix: str) -> List[str]:
@@ -150,23 +167,25 @@ class LLMRouter:
         self, key_label: str, model_id: str, latency_ms: int, in_tok: int, out_tok: int,
         rate_limited: bool = False, failed: bool = False, remaining: str | None = None
     ) -> None:
-        entry = self.stats.setdefault(key_label, {
-            "requests": 0, "failures": 0, "rate_limits_429": 0,
-            "input_tokens": 0, "output_tokens": 0, "total_latency_ms": 0,
-            "last_model": None, "last_remaining_requests": None,
-        })
-        entry["requests"] += 1
-        entry["failures"] += int(failed)
-        entry["rate_limits_429"] += int(rate_limited)
-        entry["input_tokens"] += in_tok
-        entry["output_tokens"] += out_tok
-        entry["total_latency_ms"] += latency_ms
-        entry["last_model"] = model_id
-        if remaining is not None:
-            entry["last_remaining_requests"] = remaining
+        with _TELEMETRY_LOCK:
+            self.stats = self._load_telemetry()
+            entry = self.stats.setdefault(key_label, {
+                "requests": 0, "failures": 0, "rate_limits_429": 0,
+                "input_tokens": 0, "output_tokens": 0, "total_latency_ms": 0,
+                "last_model": None, "last_remaining_requests": None,
+            })
+            entry["requests"] += 1
+            entry["failures"] += int(failed)
+            entry["rate_limits_429"] += int(rate_limited)
+            entry["input_tokens"] += in_tok
+            entry["output_tokens"] += out_tok
+            entry["total_latency_ms"] += latency_ms
+            entry["last_model"] = model_id
+            if remaining is not None:
+                entry["last_remaining_requests"] = remaining
 
-        self.telemetry_path.parent.mkdir(parents=True, exist_ok=True)
-        self.telemetry_path.write_text(json.dumps(self.stats, indent=2), encoding="utf-8")
+            self.telemetry_path.parent.mkdir(parents=True, exist_ok=True)
+            self.telemetry_path.write_text(json.dumps(self.stats, indent=2), encoding="utf-8")
     
     @staticmethod
     def _clean(text: str) -> str:
@@ -272,7 +291,7 @@ class LLMRouter:
             messages.append({"role": "user", "content": "Finalize your answer now. Output ONLY the final JSON/text."})
 
         # Standard final completion (non-search OR post-search finalization)
-        kwargs = {"response_format": {"type": "json_object"}} if (schema and provider == "groq") else {}
+        kwargs = {"response_format": {"type": "json_object"}} if (schema and provider == "groq" and "gpt-oss" not in model_id) else {}
         extra = {"reasoning_effort": thinking_level} if "gpt-oss" in model_id else {}
         raw = client.chat.completions.with_raw_response.create(
             model=model_id,
@@ -293,8 +312,8 @@ class LLMRouter:
         route = [self.forced_model] if self.forced_model else self.ROUTES.get(tier, self.ROUTES["heavy"])
         failed_attempts: List[str] = []
         now = time.time()
-        timeout = self.TIER_CONFIG.get(tier, {}).get("timeout", 20)
-        thinking_level = self.TIER_CONFIG.get(tier, {}).get("thinking", "medium")
+        timeout =self.tier_config.get(tier, {}).get("timeout", 20)
+        thinking_level =self.tier_config.get(tier, {}).get("thinking", "medium")
         for model_idx, target in enumerate(route):
             provider, model_id = target.split(":", 1) if ":" in target else ("gemini", target)
             keys = self.pools.get(provider, [])

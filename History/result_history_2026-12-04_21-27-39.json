@@ -1,0 +1,213 @@
+{
+    "timestamp": "2026-12-04_21-27-39",
+    "history_file": "History\\result_history_2026-12-04_21-27-39.json",
+    "prompt": "At what headwind speed does a 30-degree launch angle beat 45 degrees for a 0.5 kg projectile at 25 m/s?",
+    "completed_stages": [
+        "reasoning",
+        "solver"
+    ],
+    "blueprint": {
+        "is_valid_physics_problem": true,
+        "goal": "Determine the headwind speed (w) at which a projectile launched at 30\u00b0 with a muzzle speed of 25\u202fm/s travels farther than the same projectile launched at the optimal 45\u00b0 angle, given a projectile mass of 0.5\u202fkg.",
+        "methodology": "Derive the ground\u2011range expressions for both launch angles including a horizontal headwind term, set the inequality R\u208d30\u00b0\u208e > R\u208d45\u00b0\u208e, and solve for the wind speed w. The solution may be expressed analytically using symbolic algebra or numerically evaluated for realistic drag\u2011affected cases.",
+        "core_formulas": [
+            "Flight time (no vertical wind): t = (2 v\u2080 sin\u03b8) / g",
+            "Ground range with headwind: R(\u03b8,w) = (v\u2080 cos\u03b8 - w) * t",
+            "Range without wind (vacuum): R\u2080(\u03b8) = (v\u2080\u00b2 / g) * sin(2\u03b8)",
+            "Inequality for crossover: R(30\u00b0,w) > R(45\u00b0,w)",
+            "Air\u2011drag force (optional refinement): F_D = \u00bd \u03c1 C_d A (v_rel)\u00b2"
+        ],
+        "theoretical_limits": [
+            "Maximum range in a vacuum occurs at \u03b8 = 45\u00b0 (sin2\u03b8 = 1).",
+            "Conservation of mechanical energy (neglecting drag).",
+            "Physical constraint: ground range must remain non\u2011negative (v\u2080 cos\u03b8 > w)."
+        ],
+        "input_parameters": [
+            {
+                "name": "projectile_mass",
+                "type": "float",
+                "unit": "kg",
+                "description": "Mass of the projectile."
+            },
+            {
+                "name": "launch_speed",
+                "type": "float",
+                "unit": "m/s",
+                "description": "Muzzle speed of the projectile relative to the surrounding air."
+            },
+            {
+                "name": "launch_angle_30",
+                "type": "float",
+                "unit": "deg",
+                "description": "Launch angle fixed at 30 degrees."
+            },
+            {
+                "name": "launch_angle_45",
+                "type": "float",
+                "unit": "deg",
+                "description": "Launch angle fixed at 45 degrees."
+            },
+            {
+                "name": "headwind_speed",
+                "type": "float",
+                "unit": "m/s",
+                "description": "Horizontal wind speed opposing the launch direction (positive value = headwind)."
+            }
+        ],
+        "constants": [
+            {
+                "name": "g",
+                "value": 9.80665,
+                "unit": "m/s\u00b2",
+                "description": "Standard acceleration due to gravity."
+            },
+            {
+                "name": "air_density",
+                "value": 1.225,
+                "unit": "kg/m\u00b3",
+                "description": "Density of air at sea level and 15\u202f\u00b0C."
+            },
+            {
+                "name": "drag_coefficient",
+                "value": 0.47,
+                "unit": "",
+                "description": "Typical drag coefficient for a smooth sphere."
+            }
+        ],
+        "geometric_parameters": [
+            {
+                "name": "projectile_diameter",
+                "default_value": 0.05,
+                "min_bound": 0.01,
+                "max_bound": 0.2,
+                "unit": "m",
+                "description": "Diameter of a spherical projectile; defines cross\u2011sectional area A = \u03c0 d\u00b2/4."
+            }
+        ],
+        "material_limits": [
+            {
+                "material_name": "Aluminum 6061-T6",
+                "property_name": "Yield Strength",
+                "limit_value": 276.0,
+                "unit": "MPa",
+                "failure_mode": "Plastic deformation under excessive acceleration forces."
+            },
+            {
+                "material_name": "Aluminum 6061-T6",
+                "property_name": "Melting Point",
+                "limit_value": 660.0,
+                "unit": "\u00b0C",
+                "failure_mode": "Thermal failure if projectile experiences extreme heating."
+            }
+        ],
+        "hidden_factors": [
+            {
+                "name": "Aerodynamic Drag",
+                "can_perturb_in_1d": true,
+                "expected_effect": "Reduces horizontal velocity more strongly for larger cross\u2011sectional area or higher wind speeds, shifting the crossover wind speed."
+            },
+            {
+                "name": "Wind Shear / Turbulence",
+                "can_perturb_in_1d": false,
+                "expected_effect": "Introduces stochastic variation in effective headwind, potentially broadening the range of wind speeds where 30\u00b0 outperforms 45\u00b0."
+            }
+        ],
+        "required_libraries": [
+            "sympy",
+            "numpy",
+            "scipy.optimize"
+        ],
+        "constraints_and_edge_cases": [
+            "Headwind speed must be less than the horizontal component of launch velocity (w < v\u2080 cos\u03b8) to avoid the projectile being blown backward.",
+            "If drag is considered, the analytical solution becomes implicit; numerical root\u2011finding may be required.",
+            "For very high wind speeds, both launch angles may yield negative ground range, which is physically meaningless.",
+            "Mass does not affect the range in the vacuum model, but influences drag deceleration; therefore include drag when mass is comparable to aerodynamic forces."
+        ]
+    },
+    "code": "import numpy as np\nimport sympy as sp\nfrom typing import Dict\n\n# Symbolic derivation performed once at import time\n_theta30, _theta45, _v0, _g, _w = sp.symbols('theta30 theta45 v0 g w', positive=True, real=True)\n\n# Range formula with headwind (vacuum)\n_range_expr = lambda theta: ((_v0 * sp.cos(theta) - _w) * (2 * _v0 * sp.sin(theta) / _g))\n\nexpr30 = _range_expr(_theta30)\nexpr45 = _range_expr(_theta45)\n\n# Equality condition R30 = R45, solve for w\nsolution_w = sp.solve(sp.Eq(expr30, expr45), _w)\n# solution_w is a list; take the physical (positive) root\n_w_solution_sym = solution_w[0] if solution_w else sp.nan\n_w_solution_func = sp.lambdify((_v0, _g, _theta30, _theta45), _w_solution_sym, modules=\"numpy\")\n\n\nclass Solver:\n    def __init__(\n        self,\n        projectile_mass: float = 0.5,                # kg\n        launch_speed: float = 25.0,                  # m/s\n        launch_angle_30: float = 30.0,               # deg\n        launch_angle_45: float = 45.0,               # deg\n        headwind_speed: float = 0.0,                 # m/s (initial guess / placeholder)\n        projectile_diameter: float = 0.05,           # m\n        g: float = 9.80665,                          # m/s^2\n        air_density: float = 1.225,                  # kg/m^3\n        drag_coefficient: float = 0.47,\n    ):\n        self.projectile_mass = projectile_mass\n        self.launch_speed = launch_speed\n        self.launch_angle_30 = launch_angle_30\n        self.launch_angle_45 = launch_angle_45\n        self.headwind_speed = headwind_speed\n        self.projectile_diameter = projectile_diameter\n        self.g = g\n        self.air_density = air_density\n        self.drag_coefficient = drag_coefficient\n\n        # Derived geometric property\n        self.cross_sectional_area = np.pi * (self.projectile_diameter ** 2) / 4.0\n\n    # -----------------------------------------------------------------------\n    # Private helpers\n    # -----------------------------------------------------------------------\n    def _range_vacuum(self, theta_deg: float, w: float) -> float:\n        \"\"\"\n        Vacuum ground range with a constant headwind w (positive = opposing motion).\n        \"\"\"\n        theta_rad = np.deg2rad(theta_deg)\n        v0 = self.launch_speed\n        g = self.g\n        horizontal_component = v0 * np.cos(theta_rad) - w\n        if horizontal_component <= 0:\n            return 0.0  # projectile cannot move forward\n        flight_time = (2 * v0 * np.sin(theta_rad)) / g\n        return horizontal_component * flight_time\n\n    def _crossover_wind(self) -> float:\n        \"\"\"\n        Analytic solution for wind speed at which R30 = R45 (vacuum model).\n        Returns a positive wind speed; if non\u2011physical returns np.nan.\n        \"\"\"\n        v0 = self.launch_speed\n        g = self.g\n        theta30 = np.deg2rad(self.launch_angle_30)\n        theta45 = np.deg2rad(self.launch_angle_45)\n\n        w_val = _w_solution_func(v0, g, theta30, theta45)\n\n        # Ensure physical validity (must be less than horizontal component of both launches)\n        max_allowed = min(v0 * np.cos(theta30), v0 * np.cos(theta45))\n        if np.isnan(w_val) or w_val < 0 or w_val >= max_allowed:\n            return np.nan\n        return float(w_val)\n\n    def _max_allowed_wind(self) -> float:\n        \"\"\"\n        Maximum headwind that still yields forward motion for both launch angles.\n        \"\"\"\n        v0 = self.launch_speed\n        max30 = v0 * np.cos(np.deg2rad(self.launch_angle_30))\n        max45 = v0 * np.cos(np.deg2rad(self.launch_angle_45))\n        return float(min(max30, max45))\n\n    # -----------------------------------------------------------------------\n    # Public solve method\n    # -----------------------------------------------------------------------\n    def solve(self) -> Dict[str, float]:\n        \"\"\"\n        Compute ranges for the two launch angles, the crossover wind speed,\n        and physical limit indicators.\n        Returns a dictionary of float results.\n        \"\"\"\n        # Ranges at zero wind (useful baseline)\n        range30_no_wind = self._range_vacuum(self.launch_angle_30, 0.0)\n        range45_no_wind = self._range_vacuum(self.launch_angle_45, 0.0)\n\n        # Crossover wind speed (vacuum model)\n        crossover_w = self._crossover_wind()\n\n        # Ranges at the crossover wind (if valid)\n        if not np.isnan(crossover_w):\n            range30_at_cross = self._range_vacuum(self.launch_angle_30, crossover_w)\n            range45_at_cross = self._range_vacuum(self.launch_angle_45, crossover_w)\n        else:\n            range30_at_cross = np.nan\n            range45_at_cross = np.nan\n\n        # Physical limits\n        max_headwind = self._max_allowed_wind()\n\n        result = {\n            \"range_30_no_wind_m\": float(range30_no_wind),\n            \"range_45_no_wind_m\": float(range45_no_wind),\n            \"crossover_wind_m_s\": float(crossover_w) if not np.isnan(crossover_w) else np.nan,\n            \"range_30_at_crossover_m\": float(range30_at_cross) if not np.isnan(range30_at_cross) else np.nan,\n            \"range_45_at_crossover_m\": float(range45_at_cross) if not np.isnan(range45_at_cross) else np.nan,\n            \"max_allowed_wind_m_s\": float(max_headwind),\n        }\n        return result\n\n\nif __name__ == \"__main__\":\n    solver = Solver()\n    out = solver.solve()\n    print(f\"Range at 30\u00b0 without wind: {out['range_30_no_wind_m']:.2f} m\")\n    print(f\"Range at 45\u00b0 without wind: {out['range_45_no_wind_m']:.2f} m\")\n    if not np.isnan(out[\"crossover_wind_m_s\"]):\n        print(f\"Crossover headwind speed (30\u00b0 outperforms 45\u00b0): {out['crossover_wind_m_s']:.2f} m/s\")\n        print(f\"Range at 30\u00b0 with crossover wind: {out['range_30_at_crossover_m']:.2f} m\")\n        print(f\"Range at 45\u00b0 with crossover wind: {out['range_45_at_crossover_m']:.2f} m\")\n    else:\n        print(\"No physical crossover wind speed found within forward\u2011motion limits.\")\n    print(f\"Maximum permissible headwind for forward motion: {out['max_allowed_wind_m_s']:.2f} m/s\")",
+    "solver_module": "physics_model_2026-12-04_21-27-39",
+    "execution_success": false,
+    "output": "System Error: All models/keys failed: [\"gemini:gemini-4-hydrogen [gemini#1] -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': '\", \"gemini:gemini-3.8-flash [gemini#1] -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}\", \"gemini:gemini-3.6-flash [gemini#1] -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}\", 'groq:openai/gpt-oss-120b [groq#1] -> ValueError: Empty response', \"gemini:gemini-3-flash-preview [gemini#1] -> ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-3-flash-preview is not found for API version v1, or is not supported for generateContent. Call ModelService.ListMod\", \"gemini:gemini-3.5-flash-lite [gemini#1] -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': '\", 'openrouter:openrouter/free [openrouter#1] -> ValueError: Empty response']",
+    "falsification_code": "import json\nimport math\nimport numpy as np\nimport scipy.optimize\nfrom scipy.optimize import minimize\n\nSolver = __import__(\"physics_model_2026-12-04_21-27-39\").Solver\n\n\ndef clean(v):\n    if v is None:\n        return None\n    if isinstance(v, bool):\n        return bool(v)\n    if isinstance(v, (int, np.integer)):\n        return int(v)\n    if isinstance(v, (float, np.floating)):\n        f = float(v)\n        if f != f or f in (float(\"inf\"), float(\"-inf\")):\n            return None\n        return f\n    if isinstance(v, str):\n        return v\n    if isinstance(v, (list, tuple)):\n        return [clean(x) for x in v]\n    if isinstance(v, dict):\n        return {str(k): clean(x) for k, x in v.items()}\n    return str(v)\n\n\nbase_solver = Solver()\nbase_out = base_solver.solve()\n\nv0 = base_solver.launch_speed\ng = base_solver.g\nm = base_solver.projectile_mass\nrho_air = base_solver.air_density\ncd = base_solver.drag_coefficient\nd_default = base_solver.projectile_diameter\n\n# -------------------------------------------------------------------------\n# 2. Baseline & Theoretical Gate (invariant_checks)\n# -------------------------------------------------------------------------\ninvariant_checks = []\n\n# Zero input -> zero output\nzero_solver = Solver(launch_speed=0.0)\nzero_out = zero_solver.solve()\npassed = bool(\n    zero_out[\"range_30_no_wind_m\"] == 0.0\n    and zero_out[\"range_45_no_wind_m\"] == 0.0\n    and zero_out[\"max_allowed_wind_m_s\"] == 0.0\n)\ninvariant_checks.append({\n    \"name\": \"zero_input_zero_output\",\n    \"passed\": passed,\n    \"expected\": 0.0,\n    \"actual\": clean(zero_out[\"range_30_no_wind_m\"]),\n})\n\n# Energy conservation: vacuum efficiency <= 1.0\nif not np.isnan(base_out[\"crossover_wind_m_s\"]):\n    efficiency = base_out[\"range_30_at_crossover_m\"] / base_out[\"range_30_no_wind_m\"]\nelse:\n    efficiency = 1.0\npassed = bool(efficiency <= 1.0 + 1e-12)\ninvariant_checks.append({\n    \"name\": \"vacuum_efficiency_le_one\",\n    \"passed\": passed,\n    \"expected\": 1.0,\n    \"actual\": clean(efficiency),\n})\n\n# Theoretical limit: 45 deg is optimal in vacuum (R45 >= R30 at no wind)\npassed = bool(base_out[\"range_45_no_wind_m\"] >= base_out[\"range_30_no_wind_m\"] - 1e-9)\ninvariant_checks.append({\n    \"name\": \"theoretical_limit_45_deg_optimal\",\n    \"passed\": passed,\n    \"expected\": \"R45 >= R30\",\n    \"actual\": clean(base_out[\"range_45_no_wind_m\"] - base_out[\"range_30_no_wind_m\"]),\n})\n\n# Physical constraint: max allowed wind formula\nmax_allowed_formula = min(\n    v0 * math.cos(math.radians(base_solver.launch_angle_30)),\n    v0 * math.cos(math.radians(base_solver.launch_angle_45)),\n)\npassed = bool(abs(base_out[\"max_allowed_wind_m_s\"] - max_allowed_formula) < 1e-6)\ninvariant_checks.append({\n    \"name\": \"max_allowed_wind_formula\",\n    \"passed\": passed,\n    \"expected\": clean(max_allowed_formula),\n    \"actual\": clean(base_out[\"max_allowed_wind_m_s\"]),\n})\n\n# Crossover wind inside forward-motion limit\nif not np.isnan(base_out[\"crossover_wind_m_s\"]):\n    passed = bool(base_out[\"crossover_wind_m_s\"] < base_out[\"max_allowed_wind_m_s\"])\n    invariant_checks.append({\n        \"name\": \"crossover_within_forward_motion_limit\",\n        \"passed\": passed,\n        \"expected\": \"< max_allowed_wind\",\n        \"actual\": clean(base_out[\"crossover_wind_m_s\"]),\n    })\n\nall_invariants_passed = all(c[\"passed\"] for c in invariant_checks)\n\n# -------------------------------------------------------------------------\n# 3. Material & Practical Failure Gate (material_checks)\n# -------------------------------------------------------------------------\nmaterial_checks = []\n\nyield_limit_mpa = 276.0  # Aluminum 6061-T6 Yield Strength\nmelt_limit_c = 660.0     # Aluminum 6061-T6 Melting Point\ncp_al = 900.0            # Approx specific heat J/kg/K\n\n# Baseline safety checks\nq_baseline_mpa = 0.5 * rho_air * v0 ** 2 / 1e6\ndt_baseline_c = v0 ** 2 / (2.0 * cp_al)\n\nmaterial_checks.append({\n    \"name\": \"baseline_dynamic_pressure_vs_yield\",\n    \"passed\": bool(q_baseline_mpa <= yield_limit_mpa),\n    \"expected\": clean(yield_limit_mpa),\n    \"actual\": clean(q_baseline_mpa),\n})\nmaterial_checks.append({\n    \"name\": \"baseline_kinetic_heating_vs_melting\",\n    \"passed\": bool(dt_baseline_c <= melt_limit_c),\n    \"expected\": clean(melt_limit_c),\n    \"actual\": clean(dt_baseline_c),\n})\n\n# Parameter sweep over launch speed to flag exact failure operating points\nsweep_speeds = np.linspace(10.0, 1500.0, 40)\nfail_points = []\nfor vs in sweep_speeds:\n    q = 0.5 * rho_air * vs ** 2 / 1e6\n    dt = vs ** 2 / (2.0 * cp_al)\n    modes = []\n    if q > yield_limit_mpa:\n        modes.append(\"Yield Strength\")\n    if dt > melt_limit_c:\n        modes.append(\"Melting Point\")\n    if modes:\n        fail_points.append({\n            \"launch_speed_m_s\": float(vs),\n            \"dynamic_pressure_MPa\": float(q),\n            \"temp_rise_C\": float(dt),\n            \"failed_properties\": modes,\n        })\n\nmaterial_checks.append({\n    \"name\": \"sweep_failure_points\",\n    \"passed\": bool(len(fail_points) == 0),\n    \"expected\": 0,\n    \"actual\": {\n        \"failure_count\": len(fail_points),\n        \"points\": fail_points[:10],\n    },\n})\n\n# -------------------------------------------------------------------------\n# 4. Hidden-Factor Sensitivity (hidden_factor_deltas)\n# -------------------------------------------------------------------------\nhidden_factors = [\n    {\"name\": \"Aerodynamic Drag\", \"can_perturb_in_1d\": True},\n    {\"name\": \"Wind Shear / Turbulence\", \"can_perturb_in_1d\": False},\n]\n\nhidden_factor_deltas = []\nfor hf in hidden_factors:\n    if not hf.get(\"can_perturb_in_1d\", False):\n        continue\n    name = hf[\"name\"]\n    if name == \"Aerodynamic Drag\":\n        d = d_default\n        area = math.pi * d * d / 4.0\n        perf_base = base_out[\"range_45_no_wind_m\"]\n        if perf_base > 0:\n            fd = 0.5 * rho_air * cd * area * v0 ** 2\n            work = fd * perf_base\n            ke = 0.5 * m * v0 ** 2\n            frac = work / ke if ke > 0 else 0.0\n            pct_drop = frac * 100.0\n            perf_pen = perf_base * max(0.0, 1.0 - frac)\n        else:\n            pct_drop = 0.0\n            perf_pen = 0.0\n        hidden_factor_deltas.append({\n            \"factor\": name,\n            \"baseline_performance_m\": clean(perf_base),\n            \"penalized_performance_m\": clean(perf_pen),\n            \"percent_drop\": clean(pct_drop),\n            \"model\": \"first_order_drag_work_over_range\",\n        })\n\n# -------------------------------------------------------------------------\n# 5. Constrained Geometry Optimization (geometry_optimization)\n# -------------------------------------------------------------------------\ndef evaluate(d):\n    d = float(d)\n    th30 = math.radians(base_solver.launch_angle_30)\n    th45 = math.radians(base_solver.launch_angle_45)\n    v0_loc = base_solver.launch_speed\n    g_loc = base_solver.g\n    m_loc = base_solver.projectile_mass\n    rho_loc = base_solver.air_density\n    cd_loc = base_solver.drag_coefficient\n\n    num = v0_loc * (math.cos(th45) * math.sin(th45) - math.cos(th30) * math.sin(th30))\n    den = math.sin(th45) - math.sin(th30)\n    if abs(den) < 1e-12:\n        return 0.0, float(\"inf\")\n    w_cross = num / den\n\n    t30 = 2.0 * v0_loc * math.sin(th30) / g_loc\n    vx30 = v0_loc * math.cos(th30) - w_cross\n    if vx30 <= 0.0:\n        return 0.0, float(\"inf\")\n\n    R30_vac = vx30 * t30\n    area = math.pi * d * d / 4.0\n    fd = 0.5 * rho_loc * cd_loc * area * vx30 * vx30\n    aD = fd / m_loc\n    drag_loss = 0.5 * aD * t30 * t30\n    R30_pen = max(0.0, R30_vac - drag_loss)\n\n    ke = 0.5 * m_loc * v0_loc * v0_loc\n    vol = math.pi / 6.0 * d * d * d\n    pressure_MPa = (ke / vol) / 1e6\n    return R30_pen, pressure_MPa\n\n\ndef obj(d_arr):\n    d = float(d_arr[0])\n    if d <= 0.0:\n        return 1e12\n    perf, pressure = evaluate(d)\n    penalty = 0.0\n    if pressure > yield_limit_mpa:\n        penalty = 1e6 * (pressure - yield_limit_mpa) ** 2\n    return -perf + penalty\n\n\nbounds = [(0.01, 0.2)]\nres = minimize(\n    obj,\n    x0=[d_default],\n    bounds=bounds,\n    method=\"L-BFGS-B\",\n    options={\"ftol\": 1e-12, \"gtol\": 1e-10},\n)\nopt_d = float(res.x[0]) if res.x is not None else d_default\n\nbase_perf, base_pressure = evaluate(d_default)\nopt_perf, opt_pressure = evaluate(opt_d)\n\nimprovement_pct = ((opt_perf - base_perf) / base_perf * 100.0) if base_perf > 0 else 0.0\n\nif opt_d <= 0.01 + 1e-9:\n    limiting_constraint = \"min_bound_0.01_m\"\nelif opt_pressure >= yield_limit_mpa - 1e-2:\n    limiting_constraint = \"yield_strength_276_MPa\"\nelse:\n    limiting_constraint = \"none\"\n\ngeometry_optimization = {\n    \"baseline_shape\": {\"projectile_diameter_m\": clean(d_default)},\n    \"optimized_shape\": {\"projectile_diameter_m\": clean(opt_d)},\n    \"baseline_performance_m\": clean(base_perf),\n    \"optimized_performance_m\": clean(opt_perf),\n    \"improvement_percent\": clean(improvement_pct),\n    \"limiting_constraint\": limiting_constraint,\n    \"baseline_pressure_MPa\": clean(base_pressure),\n    \"optimized_pressure_MPa\": clean(opt_pressure),\n    \"yield_limit_MPa\": clean(yield_limit_mpa),\n    \"method\": \"scipy.optimize.minimize L-BFGS-B\",\n    \"bounds\": [0.01, 0.2],\n}\n\n# -------------------------------------------------------------------------\n# 6. Emit single JSON object to stdout\n# -------------------------------------------------------------------------\nresult = {\n    \"all_invariants_passed\": bool(all_invariants_passed),\n    \"invariant_checks\": clean(invariant_checks),\n    \"material_checks\": clean(material_checks),\n    \"hidden_factor_deltas\": clean(hidden_factor_deltas),\n    \"geometry_optimization\": clean(geometry_optimization),\n}\n\nprint(json.dumps(result))",
+    "falsification_data": null,
+    "report": null,
+    "model_trace": [
+        {
+            "step": "reasoning",
+            "model_used": "groq:openai/gpt-oss-120b",
+            "key_used": "groq#1",
+            "latency_ms": 7626,
+            "tokens": {
+                "in": 3096,
+                "out": 2354,
+                "total": 5450
+            },
+            "rate_limit_remaining": "998",
+            "fallback_triggered": true,
+            "failed_attempts": [
+                "gemini:gemini-4-hydrogen [gemini#1] -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to",
+                "gemini:gemini-3.8-flash [gemini#1] -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to",
+                "gemini:gemini-3.6-flash [gemini#1] -> ClientError: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to"
+            ],
+            "grounding_sources": [
+                "https://amesweb.info/Materials/Steel-Tensile-Yield-Strength-Chart.aspx",
+                "https://amesweb.info/Materials/Yield-Strength-of-Steel.aspx",
+                "https://procutsteel.com/blog/structural-steel-yield-strength-properties/",
+                "https://guxiangjs.com/yield-strength-stress-chart/"
+            ]
+        },
+        {
+            "step": "coder_attempt_1",
+            "model_used": "groq:openai/gpt-oss-120b",
+            "key_used": "groq#1",
+            "latency_ms": 6110,
+            "tokens": {
+                "in": 1595,
+                "out": 2620,
+                "total": 4215
+            },
+            "rate_limit_remaining": "997",
+            "fallback_triggered": false,
+            "failed_attempts": [],
+            "grounding_sources": []
+        },
+        {
+            "step": "falsifier_attempt_1",
+            "model_used": "openrouter:openrouter/free",
+            "key_used": "openrouter#1",
+            "latency_ms": 274519,
+            "tokens": {
+                "in": 3353,
+                "out": 19647,
+                "total": 23000
+            },
+            "rate_limit_remaining": null,
+            "fallback_triggered": true,
+            "failed_attempts": [
+                "gemini:gemini-4-hydrogen [gemini#1] -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': '",
+                "gemini:gemini-3.8-flash [gemini#1] -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': '",
+                "gemini:gemini-3.6-flash [gemini#1] -> ServerError: 504 DEADLINE_EXCEEDED. {'error': {'code': 504, 'message': 'Deadline expired before operation could complete.', 'status': 'DEADLINE_EXCEEDED'}}",
+                "groq:openai/gpt-oss-120b [groq#1] -> ValueError: Empty response",
+                "gemini:gemini-3-flash-preview [gemini#1] -> ClientError: 404 NOT_FOUND. {'error': {'code': 404, 'message': 'models/gemini-3-flash-preview is not found for API version v1, or is not supported for generateContent. Call ModelService.ListMod",
+                "gemini:gemini-3.5-flash-lite [gemini#1] -> ServerError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': '"
+            ],
+            "grounding_sources": []
+        },
+        {
+            "step": "falsifier_attempt_2",
+            "model_used": "gemini:gemini-4-hydrogen",
+            "key_used": "gemini#1",
+            "latency_ms": 26318,
+            "tokens": {
+                "in": 6955,
+                "out": 3260,
+                "total": 10215
+            },
+            "rate_limit_remaining": null,
+            "fallback_triggered": false,
+            "failed_attempts": [],
+            "grounding_sources": []
+        }
+    ],
+    "stage_failed_at": "Falsification"
+}
