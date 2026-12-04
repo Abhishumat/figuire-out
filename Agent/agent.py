@@ -2,7 +2,7 @@ import json
 from Agent.schemas import BlueprintSchema
 from Agent.llm import LLMResponse, LLMRouter
 
-class Research_agent:
+class ResearchAgent:
     def __init__(self,model: str | None = None):
         self.llm = LLMRouter(model=model)
 
@@ -35,7 +35,8 @@ class Research_agent:
         "7. Ensure the code is safe to run, handling edge cases of physics.\n"
         "8. You may use `sympy` internally to derive formulas, but `solve(self)` MUST evaluate and return pure Python `float(...)` values.\n"
         "9. Encode units in dictionary keys (e.g., `thrust_n`, `power_w`, `peak_temp_k`), and print human-readable units ONLY inside `if __name__ == '__main__':`.\n"
-        "10. If there is ambguitiy of some unknown variables, make sure you derrive a relationship between them and include it in the code."
+        "10. If there is ambguitiy of some unknown variables, make sure you derrive a relationship between them and include it in the code.\n"
+        "11.If using sympy to derive expressions, derive/lambdify ONCE at module load or inside a cached helper—solve() itself must run pure NumPy/float arithmetic so optimization sweeps take milliseconds.\n"
         )
         if blueprint:
             system_prompt += f"\n\nBlueprint provided for reference:\n{json.dumps(blueprint.model_dump())}"

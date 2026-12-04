@@ -246,3 +246,37 @@ Feasibility flag (1=feasible, 0=not): 1
 2026-12-03 23:48:05,336 - WARNING - Falsifier Syntax Error: SecurityError: Import 'sys' is not allowed.
 2026-12-03 23:48:05,337 - WARNING - Falsifier failed to produce valid JSON; continuing to report with baseline only.
 2026-12-03 23:48:05,339 - INFO - 5. Generating Final Epistemic Report...
+2026-12-04 08:17:12,700 - INFO - 1. Reasoning (with Web Search)...
+2026-12-04 08:17:13,392 - WARNING - [LLMRouter] gemini:gemini-4-hydrogen [gemini#1] -> ClientError: 401 UNAUTHENTICATED. {'error': {'code': 401, 'message': 'API key not valid. Please pass a valid API key.', 'status': 'UNAUTHENTICATED', 'details': [{'@type': 'type.googleapis.com/g
+2026-12-04 08:17:28,163 - WARNING - [LLMRouter] groq:openai/gpt-oss-120b [groq#1] -> BadRequestError: Error code: 400 - Tool choice is none, but model called a tool
+2026-12-04 08:20:00,706 - WARNING - [Fallback Active] openrouter:openrouter/free (openrouter#1) succeeded in 152540ms after: ["gemini:gemini-4-hydrogen [gemini#1] -> ClientError: 401 UNAUTHENTICATED. {'error': {'code': 401, 'message': 'API key not valid. Please pass a valid API key.', 'status': 'UNAUTHENTICATED', 'details': [{'@type': 'type.googleapis.com/g", 'groq:openai/gpt-oss-120b [groq#1] -> BadRequestError: Error code: 400 - Tool choice is none, but model called a tool']
+2026-12-04 08:20:00,709 - INFO - 2. Code Generation (coder attempt 1/3)...
+2026-12-04 08:20:05,862 - INFO - 3. Executing Solver in Sandbox...
+2026-12-04 08:20:16,265 - INFO - Solver Executed! Output: === Rover Hill‑Climbing Assessment ===
+Incline angle: 25.00 deg
+Wheel radius: 0.080 m
+Tractive force (available): 75.00 N
+Force required to climb: 52.40 N
+Traction limit (μ·N): 74.66 N
+Torque‑limited feasibility: YES
+Traction‑limited feasibility: YES
+Optimal wheel radius within bounds: 0.080 m
+Maximum incline (traction limited): 34.02 deg
+Maximum incline (torque limited for current radius): 38.15 deg
+2026-12-04 08:20:16,268 - INFO - 4. Running Falsifier & Shape Optimizer (attempt 1/3)...
+2026-12-04 08:20:23,401 - WARNING - [LLMRouter] groq:openai/gpt-oss-120b [groq#1] -> ValueError: Empty response
+2026-12-04 08:22:05,025 - WARNING - [Fallback Active] openrouter:openrouter/free (openrouter#1) succeeded in 101623ms after: ['groq:openai/gpt-oss-120b [groq#1] -> ValueError: Empty response']
+2026-12-04 08:22:05,031 - WARNING - Falsifier Syntax Error: SecurityError: Import from 'physics_model_2026_12_04_08_17_12' is not allowed.
+2026-12-04 08:22:05,032 - INFO - 4. Running Falsifier & Shape Optimizer (attempt 2/3)...
+2026-12-04 08:22:05,094 - WARNING - [LLMRouter] groq:openai/gpt-oss-120b [groq#1] -> APIStatusError: Error code: 413 - Request too large for model `openai/gpt-oss-120b` in organization `org_01m81zm7cnemyrxm9v2sff609z` service tier `on_demand` on tokens per minute (TPM): Limit 8000
+2026-12-04 08:25:12,752 - WARNING - [Fallback Active] openrouter:openrouter/free (openrouter#1) succeeded in 187656ms after: ['groq:openai/gpt-oss-120b [groq#1] -> APIStatusError: Error code: 413 - Request too large for model `openai/gpt-oss-120b` in organization `org_01m81zm7cnemyrxm9v2sff609z` service tier `on_demand` on tokens per minute (TPM): Limit 8000']
+2026-12-04 08:25:12,754 - WARNING - Falsifier Syntax Error:   File "<unknown>", line 8
+    from physics_model_2026-12-04_08-17-12 import Solver
+                               ^
+SyntaxError: leading zeros in decimal integer literals are not permitted; use an 0o prefix for octal integers
+
+2026-12-04 08:25:12,755 - INFO - 4. Running Falsifier & Shape Optimizer (attempt 3/3)...
+2026-12-04 08:25:12,854 - WARNING - [LLMRouter] groq:openai/gpt-oss-120b [groq#1] -> APIStatusError: Error code: 413 - Request too large for model `openai/gpt-oss-120b` in organization `org_01m81zm7cnemyrxm9v2sff609z` service tier `on_demand` on tokens per minute (TPM): Limit 8000
+2026-12-04 08:27:04,547 - WARNING - [Fallback Active] openrouter:openrouter/free (openrouter#1) succeeded in 111690ms after: ['groq:openai/gpt-oss-120b [groq#1] -> APIStatusError: Error code: 413 - Request too large for model `openai/gpt-oss-120b` in organization `org_01m81zm7cnemyrxm9v2sff609z` service tier `on_demand` on tokens per minute (TPM): Limit 8000']
+2026-12-04 08:27:05,313 - INFO - Falsification & Shape Optimization complete!
+2026-12-04 08:27:05,317 - INFO - 5. Generating Final Epistemic Report...

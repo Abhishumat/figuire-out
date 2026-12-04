@@ -3,7 +3,7 @@ import ast, traceback
 from datetime import datetime
 import time
 import psutil
-
+from pathlib import Path
 
 
 class Sandbox:
@@ -11,7 +11,7 @@ class Sandbox:
     ALLOWED_MODULES = {
         "math", "cmath", "statistics", "random", "json", "decimal",
         "fractions", "typing", "dataclasses", "itertools", "functools",
-        "numpy", "scipy", "sympy","warning","copy"
+        "numpy", "scipy", "sympy","warnings","copy"
     }
     FORBIDDEN_CALLS = {
         "eval", "exec", "compile", "__import__", "open", "input",
@@ -24,7 +24,6 @@ class Sandbox:
     def __init__(self, timeout: int = 25, max_memory_mb: int = 512):
         self.timeout = timeout
         self.max_memory_bytes = max_memory_mb * 1024 * 1024
-        self.timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
 
     def check_syntax(self, code: str,extra_allowed_modules: set[str] | None = None) -> dict:
         """Instantly checks for syntax errors without executing the code."""
@@ -76,11 +75,27 @@ class Sandbox:
             if not any(marker in k.upper() for marker in secret_markers)
         }
 
-    def execute(self, code: str, prefix: str = "physics_model") -> dict:
+    @staticmethod
+    def _prune_old_files(max_files: int = 20) -> None:
+        sandbox_dir = Path("Sandbox")
+        if not sandbox_dir.exists():
+            return
+        files = sorted(sandbox_dir.glob("*.py"), key=lambda p: p.stat().st_mtime)
+        if len(files) > max_files:
+            for old_file in files[:-max_files]:
+                try:
+                    old_file.unlink()
+                except OSError:
+                    pass
+
+    def execute(self, code: str, prefix: str = "physics_model",run_id : str | None = None) -> dict:
         """Executes generated Python code in a subprocess and returns output + module_name."""
-       
+
         os.makedirs("Sandbox", exist_ok=True)
-        module_name = f"{prefix}_{self.timestamp}"
+        self._prune_old_files(max_files=20)
+
+        tag = run_id or datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
+        module_name = f"{prefix}_{tag}"
         sim_file = f"{module_name}.py"
         sim_path = os.path.join("Sandbox", sim_file)
 
@@ -121,7 +136,7 @@ class Sandbox:
                     break
                 time.sleep(0.05)
 
-            stdout, stderr = proc.communicate()
+            stdout, stderr = proc.communicate(timeout=2)
             return {
                 "success": proc.returncode == 0,
                 "output": stdout.strip() if proc.returncode == 0 else stderr.strip(),

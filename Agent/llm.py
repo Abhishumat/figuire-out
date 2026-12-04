@@ -15,7 +15,7 @@ from google.genai import types
 from openai import OpenAI
 
 load_dotenv()
-logger = logging.getLogger("FiguireLogger")
+logger = logging.getLogger("FigureOutLogger")
 
 
 @dataclass
@@ -85,7 +85,13 @@ class LLMRouter:
         ],
     }
 
-    def __init__(self, model: str | None = None, timeout: int = 20, telemetry_path: str = "Logs/key_telemetry.json"):
+    TIER_CONFIG = {
+    "heavy":  {"timeout": 50, "thinking": "high"},
+    "coding": {"timeout": 35, "thinking": "medium"},
+    "fast":   {"timeout": 15, "thinking": "low"},
+    }
+    
+    def __init__(self, model: str | None = None, timeout: int = 35, telemetry_path: str = "Logs/key_telemetry.json"):
         self.forced_model = model
         self.timeout = timeout
         self.telemetry_path = Path(telemetry_path)
@@ -116,7 +122,10 @@ class LLMRouter:
         for idx, key in enumerate(self._load_keys("GEMINI"), start=1):
             self.pools["gemini"].append({
                 "label": f"gemini#{idx}",
-                "client": genai.Client(api_key=key, http_options=types.HttpOptions(timeout=self.timeout * 1000)),
+                "client": genai.Client(api_key=key, http_options=types.HttpOptions(
+                                timeout=self.timeout * 1000,
+                                retry_options=types.HttpRetryOptions(attempts=1),
+                            )),
             })
 
         for provider, prefix, url in (
@@ -158,8 +167,9 @@ class LLMRouter:
 
         self.telemetry_path.parent.mkdir(parents=True, exist_ok=True)
         self.telemetry_path.write_text(json.dumps(self.stats, indent=2), encoding="utf-8")
-
-    def _clean(self, text: str) -> str:
+    
+    @staticmethod
+    def _clean(text: str) -> str:
         text = text.strip()
         if "```" in text:
             text = text.split("```", 1)[1]
@@ -168,9 +178,8 @@ class LLMRouter:
             text = text.rsplit("```", 1)[0].strip()
         return text
 
-
-    def _call_single(self, provider: str, client: Any, model_id: str, prompt: str, schema=None, use_search: bool = False):
-        sources: List[str] = []
+    def _call_single(self, provider: str, client: Any, model_id: str, thinking_level: str, req_timeout: int, prompt: str, schema=None, use_search: bool = False):
+        sources: List[str] = [] 
         in_tok = out_tok = 0
         remaining = None
 
@@ -182,10 +191,18 @@ class LLMRouter:
                 cfg["response_mime_type"] = "application/json"
                 cfg["response_schema"] = schema
 
+            cfg["http_options"] = types.HttpOptions(
+                                  timeout=req_timeout * 1000,
+                                  retry_options=types.HttpRetryOptions(attempts=1),
+                                )
+            
+            if any(m in model_id for m in ("gemini-4", "gemini-3.8", "gemini-3.6", "flash-lite")):
+                cfg["thinking_config"] = types.ThinkingConfig(thinking_level=thinking_level)
+
             res = client.models.generate_content(
                 model=model_id,
                 contents=prompt,
-                config=types.GenerateContentConfig(**cfg) if cfg else None,
+                config=types.GenerateContentConfig(**cfg,) if cfg else None,
             )
             text = res.text or ""
             if usage := getattr(res, "usage_metadata", None):
@@ -199,7 +216,7 @@ class LLMRouter:
                 pass
             return text, sources, in_tok, out_tok, remaining
 
-        # OpenAI-compatible (Groq / OpenRouter) with raw headers for limit telemetry
+        # --- OpenAI-compatible (Groq / OpenRouter) ---
         final_prompt = prompt
         if schema:
             final_prompt += f"\n\nReturn ONLY raw JSON matching:\n{json.dumps(schema.model_json_schema())}"
@@ -214,6 +231,7 @@ class LLMRouter:
                 raw = client.chat.completions.with_raw_response.create(
                     model=model_id,
                     messages=messages,
+                    timeout=req_timeout,
                     tools=[WEB_SEARCH_TOOL],
                     tool_choice="auto",
                 )
@@ -255,7 +273,14 @@ class LLMRouter:
 
         # Standard final completion (non-search OR post-search finalization)
         kwargs = {"response_format": {"type": "json_object"}} if (schema and provider == "groq") else {}
-        raw = client.chat.completions.with_raw_response.create(model=model_id, messages=messages, **kwargs)
+        extra = {"reasoning_effort": thinking_level} if "gpt-oss" in model_id else {}
+        raw = client.chat.completions.with_raw_response.create(
+            model=model_id,
+            messages=messages,
+            timeout=float(req_timeout),
+            **extra,
+            **kwargs,
+        )
         remaining = raw.headers.get("x-ratelimit-remaining-requests")
         res = raw.parse()
         if usage := getattr(res, "usage", None):
@@ -268,7 +293,8 @@ class LLMRouter:
         route = [self.forced_model] if self.forced_model else self.ROUTES.get(tier, self.ROUTES["heavy"])
         failed_attempts: List[str] = []
         now = time.time()
-
+        timeout = self.TIER_CONFIG.get(tier, {}).get("timeout", 20)
+        thinking_level = self.TIER_CONFIG.get(tier, {}).get("thinking", "medium")
         for model_idx, target in enumerate(route):
             provider, model_id = target.split(":", 1) if ":" in target else ("gemini", target)
             keys = self.pools.get(provider, [])
@@ -285,7 +311,7 @@ class LLMRouter:
 
                 t0 = time.perf_counter()
                 try:
-                    text, sources, in_tok, out_tok, remaining = self._call_single(provider, client, model_id, prompt, schema, use_search)
+                    text, sources, in_tok, out_tok, remaining = self._call_single(provider, client, model_id,thinking_level, timeout, prompt, schema, use_search)
                     if not text.strip():
                         raise ValueError("Empty response")
 

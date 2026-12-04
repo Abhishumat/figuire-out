@@ -6,8 +6,8 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from Agent.schemas import BlueprintSchema
 
-from Agent.agent import Research_agent
-from Agent.llm import LLMResponse
+from Agent.agent import ResearchAgent
+from Agent.llm import LLMResponse,LLMRouter
 from Agent.sandbox import Sandbox
 
 
@@ -15,11 +15,11 @@ class Orchestrator:
     """Ties the Reasoner, Coder, Sandbox, Falsifier, and Reviewer together."""
 
     def __init__(self, model_name: str | None = None):
-        self.agent = Research_agent(model_name)
+        self.agent = ResearchAgent(model_name)
         self.sandbox = Sandbox(timeout=25)  # 25s gives scipy.optimize plenty of time
 
         os.makedirs("Logs", exist_ok=True)
-        self.logger = logging.getLogger("FiguireLogger")
+        self.logger = logging.getLogger("FigureOutLogger")
         if not self.logger.handlers:
             self.logger.setLevel(logging.DEBUG)
             file_handler = RotatingFileHandler("Logs/app.log", maxBytes=5 * 1024 * 1024, backupCount=5)
@@ -76,7 +76,7 @@ class Orchestrator:
                 continue
 
             self.logger.info("3. Executing Solver in Sandbox...")
-            result = self.sandbox.execute(current_code, prefix="physics_model")
+            result = self.sandbox.execute(current_code, prefix="physics_model",run_id=run_artifact["timestamp"])
             run_artifact["execution_success"] = result["success"]
             run_artifact["output"] = result["output"]
 
@@ -114,7 +114,7 @@ class Orchestrator:
                 test_error = f"SyntaxError: {syntax['error']}"
                 continue
 
-            result = self.sandbox.execute(test_code, prefix="falsify")
+            result = self.sandbox.execute(test_code, prefix="falsify",run_id=run_artifact["timestamp"])
             if not result["success"]:
                 self.logger.warning(f"Falsifier Runtime Error: {result['output']}")
                 test_error = result["output"]
@@ -123,8 +123,7 @@ class Orchestrator:
             # Validate that Falsifier printed pure JSON (if not, self-repair!)
             try:
                 raw_out = result["output"].strip()
-                if "```" in raw_out:
-                    raw_out = raw_out.split("```", 1)[1].lstrip("json\n").rsplit("```", 1)[0].strip()
+                raw_out = LLMRouter._clean(raw_out)
                 parsed = json.loads(raw_out)
                 run_artifact["falsification_data"] = parsed
                 self.logger.info("Falsification & Shape Optimization complete!")
