@@ -1,0 +1,264 @@
+LOGIQ USER INTERFACE EXPLANATION
+Presenter notes for explaining the app to a group
+=================================================
+
+WHY THIS FILE EXISTS
+--------------------
+Use these notes to describe what LOGIQ does, how someone moves through it,
+what happens after a question is sent, and which parts are still independent
+or session-only. The wording is meant to be easy to say out loud.
+
+
+1. THE SHORT VERSION
+--------------------
+LOGIQ is a learning assistant for maths, physics, and chemistry. A student
+enters a problem, reviews a proposed plan, and then asks LOGIQ to produce a
+worked explanation. The answer can include the main idea, solution steps, a
+final answer, related concepts, and a quick check.
+
+The app also has a Graph Lab for plotting a few preset curves or a student's
+own math expression. The Graph Lab is currently separate from the AI chat.
+
+
+2. IMPORTANT: THIS REPOSITORY HAS TWO APPS
+------------------------------------------
+There are two different Streamlit interfaces in this repository. They share
+the ui folder, but one does not open the other.
+
+LOGIQ:
+  - Entry file: ui/logiq_app.py
+  - Start it from PowerShell by moving into the ui folder, then running:
+        Set-Location ui
+        python -m pip install -r requirements.txt
+        python -m streamlit run logiq_app.py
+  - This is the learning app for maths, physics, and chemistry.
+
+Figuire-Out:
+  - Entry file: app.py in the repository root
+  - Start it from the repository root with:
+        python -m streamlit run app.py
+  - This is the existing physics and engineering investigation app.
+
+If someone starts app.py from the repository root, they are opening
+Figuire-Out. To show LOGIQ, they must first change into ui and start
+logiq_app.py.
+
+
+3. THE SCREEN LAYOUT
+--------------------
+LOGIQ has four pages in the top navigation:
+
+  HOME       Enter a question and start a conversation.
+  CHAT       Review the plan, get the solution, and ask follow-ups.
+  GRAPH LAB  Plot a preset curve or a checked math expression.
+  SETTINGS   Add the Gemini key and view basic request metrics.
+
+The left sidebar is the study-space panel. It shows whether Gemini is
+configured, has a New chat button, and lists the conversations created during
+the current app session. Selecting a conversation in the list returns to its
+Chat page.
+
+The dark gray and black background, white text, and yellow-green accent are
+the LOGIQ theme. The small breathing dot, page entrance, and moving dots in
+the loading status are visual feedback that the app is active.
+
+
+4. WHAT HAPPENS WHEN A STUDENT ASKS A QUESTION
+----------------------------------------------
+1. On Home, the student types a maths, physics, or chemistry question and
+   presses Enter.
+2. LOGIQ creates a new conversation, stores the question as waiting to be
+   answered, and switches from Home to Chat automatically.
+3. If a Gemini API key is available, LOGIQ sends the question to Gemini to
+   draft a short plan. A loading status and animated dots appear during the
+   request.
+4. Chat shows the proposed plan, any assumptions, and the selected task tier
+   and model. The student can approve or reject the plan.
+5. If the student approves it, LOGIQ makes another Gemini request to solve
+   the problem using the approved plan. It then shows the worked answer.
+6. The student can send a follow-up in the same conversation or start a new
+   chat from the sidebar.
+
+Approval is a human checkpoint: the app pauses after planning so the student
+can see what the AI intends to do before it generates the full solution.
+
+The loading status is part of the running page. These model requests are
+synchronous, meaning the app waits for Gemini to respond before it can show
+the next result. If the app reports an error, Chat offers a retry action.
+
+
+5. WHAT THE ANSWER CONTAINS
+--------------------------
+The answer is arranged to be readable as a lesson rather than one large
+block of text. Depending on what the model returns, it can show:
+
+  - The core idea behind the problem.
+  - Numbered reasoning steps and equations.
+  - A final answer.
+  - Key concepts and related concepts to explore next.
+  - A quick check of the result.
+
+The model response is checked for the expected structured fields before the
+app displays it. The concepts and quick check depend on the model's response,
+so they may not appear for every question.
+
+
+6. GRAPH LAB: WHAT IT DOES TODAY
+-------------------------------
+Graph Lab is a small plotting tool, not an AI-generated graph feature yet.
+The student chooses either a ready-made curve or Safe expression, sets the
+x-axis range, and presses Approve & plot. The last approved graph stays on
+screen while the controls are being changed.
+
+Ready-made examples include a quadratic curve, a sine curve, and an
+exponential decay curve. The custom expression option lets the student type
+math using x, arithmetic, bounded powers, and approved functions such as
+sin, cos, tan, exp, log, sqrt, and abs.
+
+For safety, the graph code parses the expression and accepts only a small
+allow-list of math operations. It calculates those operations itself. It
+does not run arbitrary Python code, imports, or commands. Expression size,
+nesting, exponent, axis range, number of samples, and result size are limited.
+
+Today, a chat answer does not automatically create or update a graph. A later
+integration could let the AI suggest a graph description that Graph Lab
+checks and plots using this restricted method.
+
+
+7. SETTINGS, API KEYS, AND METRICS
+----------------------------------
+The Settings page has a masked Gemini key field. The student can save or
+remove a key for the current app session. LOGIQ checks for a key in this
+order:
+
+  1. A key entered in Settings for this session.
+  2. GEMINI_API_KEY or GOOGLE_API_KEY in the environment.
+  3. GEMINI_API_KEY in Streamlit secrets.
+
+A key entered in Settings is not written into the project's source files.
+LOGIQ must send the key to Gemini when it requests an answer. The interface
+does not display the key in the chat or include it in telemetry.
+
+The Settings page also shows the number of model calls, the total of known
+token counts, and average request latency. Telemetry records the request
+stage, task tier, model, duration, and token counts when available. It does
+not include the student's question or API key, and only the latest 100
+records are kept in the current app session.
+
+
+8. HOW THE APP REMEMBERS THINGS
+------------------------------
+LOGIQ uses Streamlit session state to keep the current Home draft, chats,
+active conversation, chat drafts, graph controls, session key, and telemetry
+while the person moves between pages and the app reruns after clicks.
+
+This is session memory, not permanent storage. There is no database behind
+this LOGIQ UI. Chats and settings can disappear when the app session ends,
+the connection resets, or the app restarts. The sidebar's chat history is
+therefore the history for the current session, not a permanent account
+history.
+
+
+9. HOW TO EXPLAIN THE CODE FILES
+-------------------------------
+  ui/logiq_app.py
+      Builds the LOGIQ pages, navigation, sidebar, question flow, approval
+      buttons, loading feedback, settings, and answer display.
+
+  ui/logiq_agent.py
+      Chooses a task tier/model and calls Gemini for the proposed plan and
+      the final worked solution. It checks response shape and gathers
+      request metrics. The routing is about task complexity; it does not
+      make the student select a school subject.
+
+  ui/logiq_graphing.py
+      Contains the preset curves and safe expression parser/sampler used by
+      Graph Lab.
+
+  ui/logiq_evals.py
+      Runs offline checks and optional live Gemini evaluations. It is not
+      needed to start the app. Live evaluations make API requests and use
+      quota.
+
+  ui/.streamlit/config.toml
+      Sets the LOGIQ theme when the app is started from the ui directory.
+
+  ui/assets/
+      Contains LOGIQ's favicon images.
+
+  ui/pages.py, ui/state.py, ui/renderer.py, ui/styles.css
+      These belong to the existing Figuire-Out UI. They are separate from
+      LOGIQ's logiq_app.py and logiq_*.py files.
+
+
+10. SIMPLE TERMS TO KNOW
+------------------------
+  Streamlit
+      The Python framework that turns the app code into a website.
+
+  Session state
+      Temporary values Streamlit keeps for the current user's active app
+      session, such as the selected chat and current page inputs.
+
+  Blueprint or plan
+      The short sequence of steps LOGIQ proposes before solving. The student
+      can inspect it and approve or reject it.
+
+  Task tier
+      A routing choice that helps LOGIQ select a model based on how involved
+      the question seems.
+
+  Telemetry
+      Basic request measurements such as time taken and token counts. In
+      this app it does not contain the question text or API key.
+
+  AST allow-list
+      A safety check that permits a small set of math syntax for graphs and
+      rejects other Python features.
+
+
+11. A SHORT SCRIPT YOU CAN READ OUT LOUD
+----------------------------------------
+"LOGIQ is a study app for maths, physics, and chemistry. A student starts
+with a question on Home, and the app opens a Chat for it. LOGIQ first shows
+the plan it intends to follow. The student can approve or reject that plan;
+after approval, LOGIQ gives a step-by-step answer, key ideas, and related
+concepts. There is also a Graph Lab for preset curves and safe math
+expressions. That graph tool is not connected to chat yet. The pages keep
+their current information in the active app session, so this is not a
+permanent chat-history system. One repository detail: the root app.py starts
+the separate Figuire-Out interface; LOGIQ starts from ui/logiq_app.py."
+
+
+12. QUESTIONS PEOPLE MAY ASK
+----------------------------
+Q: Does a question entered on Home go to Chat automatically?
+A: Yes. LOGIQ creates the conversation and opens Chat with that question.
+
+Q: Why does LOGIQ ask me to approve a plan?
+A: Approval lets the student review the intended steps before the full
+   solution is generated.
+
+Q: Does Graph Lab use AI right now?
+A: No. It currently plots preset curves or safely evaluates a supported math
+   expression. Connecting it to AI suggestions is a possible later step.
+
+Q: Can users type any Python into a graph?
+A: No. Graph Lab accepts a limited math expression and rejects general
+   Python code.
+
+Q: Are chats available after the app is closed?
+A: Not in this LOGIQ UI. Chats are held in the active session and are not
+   saved to a database.
+
+Q: Where should I add the Gemini key?
+A: In LOGIQ's Settings page for the current session, or through the
+   environment/secret manager used to run or deploy the app.
+
+Q: Why do I see a different app when I run app.py?
+A: app.py starts Figuire-Out. To open LOGIQ, change into the ui folder and
+   run logiq_app.py.
+
+
+END OF EXPLANATION
+==================
