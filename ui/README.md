@@ -2,6 +2,8 @@
 
 LOGIQ is a Streamlit problem-solving app for maths, physics, and chemistry. It works through a question, offers a blueprint for approval, explains key ideas, and includes a graphing lab with safely checked math expressions.
 
+For a screen-by-screen walkthrough, flow diagram, and meeting talk track, see [UI_GUIDE.md](UI_GUIDE.md).
+
 ## Run locally on Windows
 
 From the repository root, open PowerShell and run:
